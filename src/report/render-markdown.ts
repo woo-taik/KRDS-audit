@@ -1,6 +1,23 @@
 import type { Level, Rule, Verdict } from '../catalog/types.js'
-import type { FingerprintedFinding, Report } from './types.js'
+import type { FingerprintedFinding, Report, ComparisonIssue } from './types.js'
 
+const REASONS: Record<ComparisonIssue['reason'], string> = {
+  'new-unit': '새 검사 범위',
+  revision: '판정 개정',
+  scope: '범위 변경',
+  engine: '엔진 변경',
+  target: '대상 변경',
+  'not-run': '검사 안 함',
+  'not-applicable': '해당 없음',
+  retired: '폐지',
+  manual: '수동 전환',
+}
+const CONDITIONS: Record<Rule['appliesTo'], string> = {
+  all: '전체',
+  'non-popup': '팝업 제외',
+  search: '검색',
+  zoom: '확대',
+}
 const LEVEL_LABEL: Record<Level, string> = {
   required: '필수',
   recommended: '권장',
@@ -47,10 +64,7 @@ export function renderMarkdown(rules: readonly Rule[], report: Report): string {
 
   if (report.baseline) {
     const { added, resolved } = report.baseline
-    const cleanup =
-      resolved.length > 0
-        ? ` — 해소된 식별자는 기준선에서 지운다: ${resolved.map(code).join(', ')}`
-        : ''
+    const cleanup = resolved.length > 0 ? ` — 해소 확인: ${resolved.map(code).join(', ')}` : ''
     lines.push(`기준선: 새 위반 ${added.length}건 · 해소 ${resolved.length}건${cleanup}`, '')
   }
 
@@ -82,5 +96,51 @@ export function renderMarkdown(rules: readonly Rule[], report: Report): string {
     }
   }
 
+  const { catalog, rules: rows } = report.trace
+  lines.push(
+    '## 검사 기준과 확인 범위',
+    '',
+    '카탈로그 ' + catalog.version + ' · ' + code(catalog.hash),
+    '',
+    '준수는 실행한 자동 검사에서 위반이 발견되지 않았다는 뜻이다. 조항 전체의 충족 여부는 별도 확인한다.',
+    '',
+  )
+  for (const d of catalog.documents)
+    lines.push('- [' + d.doc + ' ' + d.edition + '](' + d.noticeUrl + ') — ' + d.note)
+  lines.push(
+    '',
+    '| 규칙 | 판정 개정 | 참조 조항 | 적용 및 실행 범위 | 추가 확인 |',
+    '| --- | --- | --- | --- | --- |',
+  )
+  for (const r of rows) {
+    const refs = r.basis.map((b) => `[${b.doc} ${b.edition} ${b.clause}](${b.url})`).join(' · ')
+    const scope = `${CONDITIONS[r.appliesTo]} · ${r.reason} (${r.scopes.length})`
+    const review = [r.review, r.evidence].filter(Boolean).join(' · ')
+    lines.push(`| ${r.ruleId} | ${r.revision} | ${refs} | ${scope} | ${review} |`)
+  }
+  lines.push('')
+  if (report.baseline) {
+    const b = report.baseline
+    lines.push('## 기준선 v' + b.version + ' 비교 범위', '')
+    if (b.previousCatalog)
+      lines.push(`이전 카탈로그 ${b.previousCatalog.version} · ${code(b.previousCatalog.hash)}`, '')
+    if (b.version === 1)
+      lines.push(
+        '기존 식별자만 비교했다. 이전 검사 범위를 알 수 없어 사라진 위반은 미비교로 남긴다.',
+        '',
+      )
+    lines.push(
+      '미비교 ' + b.uncompared.length + '건 · 검토 필요 ' + b.needsReview.length + '개 범위',
+      '',
+    )
+    for (const item of b.skipped)
+      lines.push(`- 이전 범위 미비교 · ${item.ruleId} ${code(item.unit)} · ${REASONS[item.reason]}`)
+    for (const item of b.needsReview)
+      lines.push(
+        `- 재검토 · ${item.ruleId} ${code(item.unit)} · ${REASONS[item.reason]} · 위반 ${item.fingerprints.length}건`,
+      )
+    if (b.uncompared.length) lines.push('- 미비교 식별자 ' + b.uncompared.map(code).join(', '))
+    lines.push('')
+  }
   return lines.join('\n')
 }

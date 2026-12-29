@@ -9,14 +9,36 @@ export type Level = 'required' | 'recommended' | 'excellent'
 
 export type BasisDoc = 'KRDS' | 'WCAG' | 'KWCAG'
 
-/** 규칙의 근거 한 줄. `ref`는 조항·섹션 이름이고 `url`은 원문이다. */
+export type SourceDocument = {
+  doc: BasisDoc
+  sourceId: string
+  edition: string
+  publisher: string
+  noticeUrl: string
+  announcedOn: string | null
+  effectiveFrom: string | null
+  effectiveUntil: string | null
+  note: string
+}
+
 export type Basis = {
+  sourceId: string
+  edition: string
+  clause: string
+  role: 'reference' | 'direct'
   doc: BasisDoc
   ref: string
   url: string
 }
 
+export type Scenario = 'search' | 'searchWithConditions'
 export type Rule = {
+  revision: number
+  appliesTo: 'all' | 'non-popup' | 'search' | 'zoom'
+  scenario: Scenario | null
+  params: Readonly<Record<string, number>>
+  review: string
+  evidence: string | null
   id: string
   title: string
   engine: Engine
@@ -41,6 +63,11 @@ export type CatalogProblem =
   | 'insecure-basis-url'
   | 'empty-detect'
   | 'empty-fix'
+  | 'invalid-revision'
+  | 'unknown-clause'
+  | 'invalid-parameters'
+  | 'invalid-scope'
+  | 'missing-review'
 
 export type CatalogIssue = {
   ruleId: string

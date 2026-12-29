@@ -22,11 +22,6 @@ export class ConfigError extends Error {
 
 const DEFAULT_VIEWPORTS = [360, 768, 1280, 1920]
 
-const SCENARIO_RULES: Record<'search' | 'searchWithConditions', RuleId[]> = {
-  search: ['krds/search-input-on-results', 'krds/search-result-count'],
-  searchWithConditions: ['krds/search-scope-shown', 'krds/search-reset-conditions'],
-}
-
 const RULE_IDS = new Set<string>(RULES.map((rule) => rule.id))
 
 type JsonObject = Record<string, unknown>
@@ -332,10 +327,14 @@ export function parseConfig(text: string): KrdsConfig {
   }
 
   if (config.runtime) {
+    const paths = config.runtime.routes.map((r) => r.path)
+    if (new Set(paths).size !== paths.length) fail('runtime.routes', '경로가 중복된다')
     for (const key of ['search', 'searchWithConditions'] as const) {
       if (config.runtime.scenarios[key] !== null) continue
 
-      const missing = SCENARIO_RULES[key].filter((id) => !config.notApplicable.includes(id))
+      const missing = RULES.filter((rule) => rule.scenario === key)
+        .map((rule) => rule.id)
+        .filter((id) => !config.notApplicable.includes(id))
       if (missing.length > 0) {
         fail(`runtime.scenarios.${key}`, `없으면 ${missing.join('·')}를 notApplicable에 적는다`)
       }

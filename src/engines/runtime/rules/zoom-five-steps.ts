@@ -1,8 +1,7 @@
+import { ZOOM_STEPS } from '../../../catalog/rules.js'
 import { firstRoute, pageFinding } from '../scenario.js'
 import type { RuntimeRule } from '../types.js'
 import { zoomSteps } from '../zoom.js'
-
-const STEPS = 5
 
 export const zoomFiveSteps: RuntimeRule = {
   id: 'krds/zoom-five-steps',
@@ -11,7 +10,7 @@ export const zoomFiveSteps: RuntimeRule = {
     const route = firstRoute(config)
     const steps = await zoomSteps(await open(route), config)
 
-    return steps.length === STEPS
+    return steps.length === ZOOM_STEPS
       ? []
       : [pageFinding('krds/zoom-five-steps', route, viewport, ':root', `${steps.length}단계`)]
   },

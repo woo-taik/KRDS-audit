@@ -11,13 +11,14 @@ describe('renderJson', () => {
     expect(JSON.parse(text)).toEqual(RENDER_REPORT)
   })
 
-  it('최상위 키는 tool·target·summary·rules·baseline 순이다', () => {
+  it('최상위 키는 tool·target·summary·rules·baseline·trace 순이다', () => {
     expect(Object.keys(JSON.parse(renderJson(RENDER_REPORT)))).toEqual([
       'tool',
       'target',
       'summary',
       'rules',
       'baseline',
+      'trace',
     ])
   })
 })

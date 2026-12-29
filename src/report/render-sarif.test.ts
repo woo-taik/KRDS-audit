@@ -11,6 +11,8 @@ describe('renderSarif', () => {
     expect(log.version).toBe('2.1.0')
     expect(log.$schema).toBe('https://json.schemastore.org/sarif-2.1.0.json')
     expect(log.runs).toHaveLength(1)
+    expect(log.runs[0].properties.catalog).toEqual(RENDER_REPORT.trace.catalog)
+    expect(log.runs[0].properties.rules).toHaveLength(6)
     expect(log.runs[0].tool.driver).toMatchObject({ name: 'krds-audit', version: '0.1.0' })
   })
 

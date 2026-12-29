@@ -1,9 +1,9 @@
+import { MIN_FONT_PX } from '../../../catalog/rules.js'
 import { ROOT_FONT_SIZE_PX } from '../../css/font-size-resolver.js'
 import { findingAt } from '../finding.js'
 import { classTokensByAttribute } from '../jsx.js'
 import type { StaticContext, StaticRule } from '../types.js'
 
-const MIN_PX = 13
 const ARBITRARY = /^text-\[(?:length:)?(\d*\.?\d+)(px|rem)\]$/
 
 /** 임의 값은 여기서 풀고, 테마 유틸리티는 CSS 엔진이 넘긴 해석기에 맡긴다. */
@@ -24,7 +24,7 @@ export const minFontSize: StaticRule = {
       .flatMap(({ tokens }) => tokens)
       .filter(({ token }) => {
         const size = fontSizeOf(token.utility, context)
-        return size !== null && size < MIN_PX
+        return size !== null && size < MIN_FONT_PX
       })
       .map(({ token, offset }) => findingAt(context, 'krds/min-font-size', offset, token.raw)),
 }

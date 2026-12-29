@@ -1,0 +1,33 @@
+[
+  {
+    "sourceId": "krds-uiux-guide",
+    "edition": "2025.08",
+    "noticeUrl": "https://www.krds.go.kr/html/site/community/community_01_01.html?nttId=9",
+    "announcedOn": "2025-09-08",
+    "documentAsOf": "2025-08-29",
+    "effectiveFrom": null,
+    "attachmentSha256": null,
+    "state": "pending",
+    "changes": [
+      {
+        "clause": "component.footer",
+        "page": 246
+      },
+      {
+        "clause": "component.identifier",
+        "page": 227
+      },
+      {
+        "clause": "service.login.method",
+        "page": 998
+      }
+    ]
+  },
+  {
+    "sourceId": "wcag",
+    "edition": "2.2",
+    "noticeUrl": "https://www.w3.org/TR/WCAG22/",
+    "state": "pending",
+    "changes": []
+  }
+]

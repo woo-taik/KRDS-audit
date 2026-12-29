@@ -9,7 +9,7 @@ importers:
   .:
     dependencies:
       '@axe-core/playwright':
-        specifier: ^4.14.0
+        specifier: 4.14.0
         version: 4.14.0(playwright-core@1.63.0)
       playwright:
         specifier: 1.63.0
@@ -18,10 +18,10 @@ importers:
         specifier: 1.63.0
         version: 1.63.0
       postcss:
-        specifier: ^8.5.32
+        specifier: 8.5.32
         version: 8.5.32
       typescript:
-        specifier: ~6.0.3
+        specifier: 6.0.3
         version: 6.0.3
     devDependencies:
       '@eslint/js':

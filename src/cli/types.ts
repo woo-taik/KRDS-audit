@@ -11,7 +11,6 @@ export type CheckOptions = {
   formats: ReportFormat[]
   /** 보고서를 쓸 폴더(절대 경로). */
   outDir: string
-  /** 지금 위반으로 기준선을 다시 쓴다. */
   updateBaseline: boolean
 }
 
@@ -21,6 +20,7 @@ export type CliCommand =
 /** 쓸 파일 하나. 경로는 절대 경로다. */
 export type OutputFile = {
   path: string
+  exclusive?: boolean
   text: string
 }
 
@@ -35,5 +35,5 @@ export type CheckResult = {
 export type CliIo = {
   stdout: (text: string) => void
   stderr: (text: string) => void
-  writeFile: (path: string, text: string) => Promise<void>
+  writeFile: (path: string, text: string, exclusive?: boolean) => Promise<void>
 }

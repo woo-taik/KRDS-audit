@@ -1,3 +1,7 @@
+import { RULES } from '../catalog/rules.js'
+import { serveFixture } from '../test/serve-fixture.js'
+import { TEST_RUNTIME_CONFIG } from '../test/runtime-config.js'
+import { writeFileSync, readFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ConfigError } from '../config/parse-config.js'
@@ -75,7 +79,7 @@ describe('runCheck', () => {
     const withBaseline = setup({ 'krds-baseline.json': serializeBaseline(known) })
 
     const same = await runCheck(options(withBaseline), '0.1.0')
-    expect(same.report.baseline).toEqual({ added: [], resolved: [] })
+    expect(same.report.baseline).toMatchObject({ added: [], resolved: [] })
     expect(same.exitCode).toBe(0)
 
     const grown = setup({
@@ -87,7 +91,7 @@ describe('runCheck', () => {
     expect(result.exitCode).toBe(1)
   })
 
-  it('--update-baseline이면 견주지 않고 기준선을 내고 0이다', async () => {
+  it('--update-baseline이면 견주지 않고 v2 기준선을 내고 0이다', async () => {
     const root = setup()
     const result = await runCheck(options(root, { updateBaseline: true }), '0.1.0')
     const fingerprints = result.report.rules
@@ -95,10 +99,13 @@ describe('runCheck', () => {
       .map((f) => f.fingerprint)
 
     expect(result.report.baseline).toBeNull()
-    expect(result.outputs).toContainEqual({
-      path: join(root, 'krds-baseline.json'),
-      text: serializeBaseline(fingerprints),
-    })
+    const output = result.outputs.find((o) => o.exclusive)!
+    expect(output.path).toBe(join(root, 'krds-baseline.json'))
+    const saved = JSON.parse(output.text)
+    expect(saved.version).toBe(2)
+    expect(saved.units.flatMap((u: { fingerprints: string[] }) => u.fingerprints)).toEqual(
+      fingerprints,
+    )
     expect(result.exitCode).toBe(0)
   })
 
@@ -117,3 +124,146 @@ describe('runCheck', () => {
     await expect(runCheck(options(target.root), '0.1.0')).rejects.toBeInstanceOf(ConfigError)
   })
 })
+describe('검사 범위와 기준선 보호', () => {
+  it('glob이 빈 경우 정적 규칙은 통과가 아니며 기준선을 저장할 수 없다', async () => {
+    const root = setup({
+      'krds.config.json': JSON.stringify({ ...JSON.parse(CONFIG), sources: ['none/**'] }),
+    })
+    expect(verdictOf(await runCheck(options(root), 'test'), 'krds/min-font-size')).toBe('not-run')
+    await expect(runCheck(options(root, { updateBaseline: true }), 'test')).rejects.toThrow(
+      /sources/,
+    )
+  })
+  it('읽을 수 없거나 깨진 기준선을 초기화하지 않는다', async () => {
+    const root = setup({ 'krds-baseline.json': '{' })
+    for (const updateBaseline of [true, false])
+      await expect(runCheck(options(root, { updateBaseline }), 'test')).rejects.toBeInstanceOf(
+        ConfigError,
+      )
+  })
+  it('제외된 규칙의 과거 위반을 해소했다고 보고하지 않는다', async () => {
+    const root = setup({
+      'krds-baseline.json': serializeBaseline(['aaaaaaaaaaaaaaaa']),
+      'krds.config.json': JSON.stringify({
+        ...JSON.parse(CONFIG),
+        notApplicable: ['krds/no-hash-href'],
+      }),
+    })
+    const { report } = await runCheck(options(root), 'test')
+    expect(report.baseline).toMatchObject({ resolved: [], uncompared: ['aaaaaaaaaaaaaaaa'] })
+  })
+})
+
+describe('실제 기준선 전환', () => {
+  it('v1은 그대로 두고 후보를 한 번만 생성하고 승인과 복구 후에도 같은 결과다', async () => {
+    const root = setup()
+    const path = join(root, 'krds-baseline.json')
+    const v1 = serializeBaseline(['1234567890abcdef'])
+    writeFileSync(path, v1)
+    const opts = options(root, { formats: ['json', 'md', 'sarif'] })
+    const before = await runCheck(opts, 'test')
+    const candidate = (await runCheck({ ...opts, updateBaseline: true }, 'test')).outputs.find(
+      (o) => o.exclusive,
+    )!
+    expect(candidate.path).toBe(path + '.candidate')
+    writeFileSync(candidate.path, candidate.text)
+    await expect(runCheck({ ...opts, updateBaseline: true }, 'test')).rejects.toThrow(/후보/)
+    expect(readFileSync(path, 'utf8')).toBe(v1)
+    writeFileSync(path, candidate.text)
+    const approved = await runCheck(opts, 'test')
+    expect(approved.exitCode).toBe(0)
+    expect(approved.report.baseline).toMatchObject({
+      version: 2,
+      added: [],
+      resolved: [],
+      uncompared: [],
+      needsReview: [],
+    })
+    expect((await runCheck(opts, 'test')).outputs).toEqual(approved.outputs)
+    writeFileSync(path, v1)
+    expect((await runCheck(opts, 'test')).outputs).toEqual(before.outputs)
+  })
+  it('파일이 아닌 기준선 경로는 읽기 오류다', async () => {
+    const root = setup()
+    mkdirSync(join(root, 'krds-baseline.json'))
+    await expect(runCheck(options(root), 'test')).rejects.toThrow(/읽기 실패/)
+  })
+  it('설정된 화면을 생략한 채 기준선을 만들지 않는다', async () => {
+    const root = setup({
+      'krds.config.json': JSON.stringify({
+        ...JSON.parse(CONFIG),
+        notApplicable: [
+          'krds/search-input-on-results',
+          'krds/search-result-count',
+          'krds/search-scope-shown',
+          'krds/search-reset-conditions',
+        ],
+        runtime: {
+          routes: [{ path: '/' }],
+          selectors: { search: 's', banner: 'b', zoomIn: 'i', zoomOut: 'o', textSample: 'p' },
+        },
+      }),
+    })
+    await expect(runCheck(options(root, { updateBaseline: true }), 'test')).rejects.toThrow(/--url/)
+  })
+  it('v2에서는 같은 범위의 수정만 해소로 처리한다', async () => {
+    const root = setup()
+    const output = (await runCheck(options(root, { updateBaseline: true }), 'test')).outputs.find(
+      (o) => o.exclusive,
+    )!
+    const file = join(root, 'krds-baseline.json')
+    writeFileSync(file, output.text)
+    writeFileSync(join(root, 'src/a.tsx'), 'export const A=()=> <a href="/x">x</a>')
+    expect((await runCheck(options(root), 'test')).report.baseline?.resolved).toHaveLength(1)
+    writeFileSync(join(root, 'src/b.tsx'), 'export const B=()=> <a href="#">x</a>')
+    expect((await runCheck(options(root), 'test')).report.baseline?.added).toHaveLength(1)
+    for (const [field, value, reason] of [
+      ['revision', 2, 'revision'],
+      ['scopeHash', '0'.repeat(64), 'scope'],
+      ['engineVersion', 'y', 'engine'],
+      ['target', 'other', 'target'],
+    ] as const) {
+      const saved = JSON.parse(output.text)
+      if (field === 'target') saved.target = value
+      else
+        saved.units.find((u: { ruleId: string }) => u.ruleId === 'krds/no-hash-href')[field] = value
+      writeFileSync(file, JSON.stringify(saved))
+      const result = await runCheck(options(root), 'test')
+      expect(result.exitCode).toBe(1)
+      expect(result.report.baseline).toMatchObject({ added: [], resolved: [] })
+      expect(result.report.baseline?.needsReview.some((r) => r.reason === reason)).toBe(true)
+      expect(result.report.rules.flatMap((r) => r.findings)[0]?.isNew).toBeNull()
+    }
+  })
+})
+it('실제 화면을 생략하거나 폭을 바꾸어도 예전 화면의 위반이 해소되지 않는다', async () => {
+  const notApplicable = RULES.filter(
+    (r) => r.engine === 'runtime' && r.id !== 'krds/gov-banner',
+  ).map((r) => r.id)
+  const config = (viewports: number[]) =>
+    JSON.stringify({
+      ...JSON.parse(CONFIG),
+      runtime: { ...TEST_RUNTIME_CONFIG, viewports },
+      notApplicable,
+    })
+  const root = setup({ 'krds.config.json': config([360, 1280]), 'index.html': '<main>본문</main>' })
+  const server = await serveFixture(root)
+  try {
+    const opts = options(root, { url: server.baseUrl })
+    const result = await runCheck({ ...opts, updateBaseline: true }, 'test')
+    writeFileSync(join(root, 'krds-baseline.json'), result.outputs.find((o) => o.exclusive)!.text)
+    const skipped = await runCheck(options(root), 'test')
+    expect(skipped.report.baseline?.uncompared).toHaveLength(2)
+    expect(skipped.report.baseline?.resolved).toEqual([])
+    writeFileSync(join(root, 'krds.config.json'), config([720, 1280]))
+    writeFileSync(join(root, 'index.html'), '<header data-banner>배너</header>')
+    const changed = await runCheck(opts, 'test')
+    expect(changed.report.baseline?.resolved).toHaveLength(1)
+    expect(changed.report.baseline?.uncompared).toHaveLength(1)
+    expect(changed.report.baseline?.needsReview).toMatchObject([
+      { reason: 'new-unit', unit: '["/",720]' },
+    ])
+  } finally {
+    await server.close()
+  }
+}, 60000)

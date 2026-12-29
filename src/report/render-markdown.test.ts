@@ -5,7 +5,11 @@ import type { Report } from './types.js'
 
 describe('renderMarkdown', () => {
   it('판정 표 → 기준선 → 판정별 절. 빈 절은 쓰지 않는다', () => {
-    expect(renderMarkdown(RENDER_RULES, RENDER_REPORT)).toBe(
+    const result = renderMarkdown(RENDER_RULES, RENDER_REPORT)
+    expect(result).toContain('## 검사 기준과 확인 범위')
+    expect(result).toContain(RENDER_REPORT.trace.catalog.hash)
+    expect(result).toContain('## 기준선 v2 비교 범위')
+    expect(result.split('## 검사 기준')[0]).toBe(
       [
         '# KRDS 검사 결과 — law-frontend',
         '',
@@ -19,7 +23,7 @@ describe('renderMarkdown', () => {
         '| 검사 안 함 | 1 |',
         '| 수동 점검 | 1 |',
         '',
-        '기준선: 새 위반 1건 · 해소 2건 — 해소된 식별자는 기준선에서 지운다: `dddddddddddddddd`, `eeeeeeeeeeeeeeee`',
+        '기준선: 새 위반 1건 · 해소 2건 — 해소 확인: `dddddddddddddddd`, `eeeeeeeeeeeeeeee`',
         '',
         '## 미준수',
         '',
@@ -56,12 +60,13 @@ describe('renderMarkdown', () => {
         '',
         '- krds/manual-search-relevance — 관련성 확인',
         '',
-      ].join('\n'),
+      ].join('\n') + '\n',
     )
   })
 
-  it('기준선 없이 모두 준수면 표와 준수 절뿐이다', () => {
+  it('기준선 없이 모두 준수면 판정 표와 준수 절 뒤에 검사 기준이 나온다', () => {
     const report: Report = {
+      trace: RENDER_REPORT.trace,
       tool: { name: 'krds-audit', version: '0.1.0' },
       target: 't',
       summary: { fail: 0, pass: 1, 'not-applicable': 0, 'not-run': 0, manual: 0 },
@@ -69,7 +74,7 @@ describe('renderMarkdown', () => {
       baseline: null,
     }
 
-    expect(renderMarkdown(RENDER_RULES, report)).toBe(
+    expect(renderMarkdown(RENDER_RULES, report).split('## 검사 기준')[0]).toBe(
       [
         '# KRDS 검사 결과 — t',
         '',
@@ -87,14 +92,14 @@ describe('renderMarkdown', () => {
         '',
         '- krds/no-hash-href — 빈 링크를 두지 않는다',
         '',
-      ].join('\n'),
+      ].join('\n') + '\n',
     )
   })
 
   it('해소된 것이 없으면 기준선 줄에 목록을 붙이지 않는다', () => {
     const output = renderMarkdown(RENDER_RULES, {
       ...RENDER_REPORT,
-      baseline: { added: [], resolved: [] },
+      baseline: { ...RENDER_REPORT.baseline!, added: [], resolved: [] },
     })
 
     expect(output).toContain('\n기준선: 새 위반 0건 · 해소 0건\n')

@@ -1,3 +1,5 @@
+import { catalogInfo } from '../catalog/manifest.js'
+import { KRDS_COLOR } from '../catalog/basis.js'
 import type { RuleId } from '../catalog/rules.js'
 import type { Engine, Level, Rule } from '../catalog/types.js'
 import type { Report } from '../report/types.js'
@@ -12,6 +14,12 @@ const rule = (
   fix: string,
   basis: Rule['basis'],
 ): Rule => ({
+  revision: 1,
+  appliesTo: 'all',
+  scenario: null,
+  params: {},
+  review: '검토',
+  evidence: '증빙',
   id,
   title,
   engine,
@@ -23,23 +31,23 @@ const rule = (
 
 export const RENDER_RULES: Rule[] = [
   rule('krds/no-hash-href', '빈 링크를 두지 않는다', 'static', 'required', '실제 주소를 준다', [
-    { doc: 'WCAG', ref: '2.4.4 Link Purpose', url: 'https://w/link' },
+    { ...KRDS_COLOR, doc: 'WCAG', ref: '2.4.4 Link Purpose', url: 'https://w/link' },
   ]),
   rule('krds/gov-banner', '공식 배너', 'runtime', 'recommended', '배너를 숨기지 않는다', [
-    { doc: 'KRDS', ref: '원칙 7', url: 'https://k/p' },
-    { doc: 'KWCAG', ref: '2.4', url: 'https://k/w' },
+    { ...KRDS_COLOR, doc: 'KRDS', ref: '원칙 7', url: 'https://k/p' },
+    { ...KRDS_COLOR, doc: 'KWCAG', ref: '2.4', url: 'https://k/w' },
   ]),
   rule('krds/motion-reduce', '움직임', 'static', 'recommended', 'f', [
-    { doc: 'WCAG', ref: '2.3.3', url: 'https://w/m' },
+    { ...KRDS_COLOR, doc: 'WCAG', ref: '2.3.3', url: 'https://w/m' },
   ]),
   rule('krds/high-contrast-mode', '고대비', 'css', 'required', 'f', [
-    { doc: 'KRDS', ref: '포용', url: 'https://k/i' },
+    { ...KRDS_COLOR, doc: 'KRDS', ref: '포용', url: 'https://k/i' },
   ]),
   rule('krds/contrast', '대비', 'runtime', 'excellent', 'f', [
-    { doc: 'WCAG', ref: '1.4.3', url: 'https://w/c' },
+    { ...KRDS_COLOR, doc: 'WCAG', ref: '1.4.3', url: 'https://w/c' },
   ]),
   rule('krds/manual-search-relevance', '관련성 확인', 'manual', 'required', 'f', [
-    { doc: 'KRDS', ref: '검색', url: 'https://k/s' },
+    { ...KRDS_COLOR, doc: 'KRDS', ref: '검색', url: 'https://k/s' },
   ]),
 ]
 
@@ -95,5 +103,18 @@ export const RENDER_REPORT: Report = {
     { ruleId: 'krds/contrast', verdict: 'not-run', findings: [] },
     { ruleId: 'krds/manual-search-relevance', verdict: 'manual', findings: [] },
   ],
-  baseline: { added: ['aaaaaaaaaaaaaaaa'], resolved: ['dddddddddddddddd', 'eeeeeeeeeeeeeeee'] },
+  trace: {
+    schemaVersion: 2,
+    catalog: catalogInfo(RENDER_RULES),
+    rules: RENDER_RULES.map(({ id, ...r }) => ({ ...r, ruleId: id, reason: '시험', scopes: [] })),
+  },
+  baseline: {
+    version: 2,
+    previousCatalog: null,
+    uncompared: [],
+    skipped: [],
+    needsReview: [],
+    added: ['aaaaaaaaaaaaaaaa'],
+    resolved: ['dddddddddddddddd', 'eeeeeeeeeeeeeeee'],
+  },
 }

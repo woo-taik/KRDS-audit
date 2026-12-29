@@ -1,3 +1,5 @@
+import { snapshotOf } from './baseline.js'
+import { KRDS_COLOR } from '../catalog/basis.js'
 import { describe, expect, it } from 'vitest'
 import type { RuleId } from '../catalog/rules.js'
 import type { Engine, Rule } from '../catalog/types.js'
@@ -6,11 +8,17 @@ import { assignFingerprints } from './fingerprint.js'
 import type { AuditFinding, BuildReportInput } from './types.js'
 
 const rule = (id: RuleId, engine: Engine): Rule => ({
+  revision: 1,
+  appliesTo: 'all',
+  scenario: null,
+  params: {},
+  review: '검토',
+  evidence: '증빙',
   id,
   title: id,
   engine,
   level: 'required',
-  basis: [{ doc: 'KRDS', ref: 'r', url: 'https://k/' }],
+  basis: [{ ...KRDS_COLOR, doc: 'KRDS', ref: 'r', url: 'https://k/' }],
   detect: 'd',
   fix: 'f',
 })
@@ -93,7 +101,7 @@ describe('buildReport', () => {
     expect(report.baseline).toBeNull()
   })
 
-  it('기준선과 견줘 새 위반을 표시하고 해소된 것을 알린다', () => {
+  it('v1 새 위반을 표시하고 해소 여부는 미확정으로 둔다', () => {
     const [known] = assignFingerprints([hashHref(2)])
     const report = buildReport(
       RULES,
@@ -108,9 +116,10 @@ describe('buildReport', () => {
       [2, false],
       [9, true],
     ])
-    expect(report.baseline).toEqual({
+    expect(report.baseline).toMatchObject({
       added: [findings[1]?.fingerprint],
-      resolved: ['ffffffffffffffff'],
+      resolved: [],
+      uncompared: ['ffffffffffffffff'],
     })
   })
 
@@ -125,5 +134,67 @@ describe('buildReport', () => {
       tool: { name: 'krds-audit', version: '0.1.0' },
       target: 'sample',
     })
+  })
+})
+it('화면 미실행으로 사라진 v1 식별자는 미비교다', () => {
+  const [old] = assignFingerprints([
+    {
+      kind: 'page',
+      ruleId: 'krds/gov-banner',
+      route: '/',
+      viewport: 360,
+      selector: 'header',
+      snippet: 'banner',
+    },
+  ])
+  const fingerprints = [old!.fingerprint]
+  const result = buildReport(RULES, input({ baseline: { version: 1, fingerprints } }))
+  expect(result.baseline).toMatchObject({ resolved: [], uncompared: fingerprints })
+})
+
+describe('규칙 수명과 비교 범위', () => {
+  const original = rule('krds/no-hash-href', 'static')
+  const scopes = [
+    {
+      ruleId: original.id,
+      unit: 'static',
+      revision: 1,
+      scopeHash: 'a'.repeat(64),
+      engineVersion: 'test',
+    },
+  ]
+  const originalInput = input({ scopes, findings: [hashHref(1)] })
+  const first = buildReport([original], originalInput)
+  const baseline = snapshotOf(first)
+  it('문구 정정은 카탈로그 해시만 바꾸고 식별자와 비교 결과를 보존한다', () => {
+    const report = buildReport([{ ...original, title: '정정' }], { ...originalInput, baseline })
+    expect(report.trace.catalog.hash).not.toBe(baseline.catalogHash)
+    expect(report.baseline).toMatchObject({
+      added: [],
+      resolved: [],
+      uncompared: [],
+      needsReview: [],
+    })
+    expect(report.rules[0]!.findings[0]).toMatchObject({
+      fingerprint: first.rules[0]!.findings[0]!.fingerprint,
+      isNew: false,
+    })
+  })
+  it('폐지와 제외, 수동 전환은 해소가 아니다', () => {
+    for (const [rules, reason] of [
+      [[], 'retired'],
+      [[original], 'not-applicable'],
+      [[{ ...original, engine: 'manual' }], 'manual'],
+    ] as const) {
+      const result = buildReport(
+        rules,
+        input({ baseline, scopes: [], notApplicable: new Set(['krds/no-hash-href']) }),
+      )
+      expect(result.baseline).toMatchObject({
+        resolved: [],
+        skipped: [{ reason }],
+        uncompared: baseline.units[0]!.fingerprints,
+      })
+    }
   })
 })

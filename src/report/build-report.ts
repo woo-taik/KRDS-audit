@@ -1,3 +1,5 @@
+import { catalogInfo } from '../catalog/manifest.js'
+import type { ReportTrace } from './types.js'
 import type { Rule, Verdict } from '../catalog/types.js'
 import { compareBaseline } from './baseline.js'
 import { assignFingerprints } from './fingerprint.js'
@@ -12,6 +14,7 @@ function verdictOf(
   if (rule.engine === 'manual') return 'manual'
   if (notApplicable.has(rule.id)) return 'not-applicable'
   if (!input.ranEngines.has(rule.engine)) return 'not-run'
+  if (input.scopes && !input.scopes.some((s) => s.ruleId === rule.id)) return 'not-run'
   if (hasFindings) return 'fail'
   return 'pass'
 }
@@ -48,18 +51,7 @@ export function buildReport(rules: readonly Rule[], input: BuildReportInput): Re
   const failing = assignFingerprints(
     input.findings.filter((finding) => verdicts.get(finding.ruleId) === 'fail'),
   )
-  const baseline = input.baseline
-    ? compareBaseline(
-        failing.map((finding) => finding.fingerprint),
-        input.baseline,
-      )
-    : null
-  const added = new Set(baseline?.added)
-
-  const findings: FingerprintedFinding[] = failing.map((finding) => ({
-    ...finding,
-    isNew: baseline ? added.has(finding.fingerprint) : null,
-  }))
+  const findings: FingerprintedFinding[] = failing.map((f) => ({ ...f, isNew: null }))
 
   const summary: Record<Verdict, number> = {
     pass: 0,
@@ -79,11 +71,46 @@ export function buildReport(rules: readonly Rule[], input: BuildReportInput): Re
     }
   })
 
+  const trace: ReportTrace = {
+    schemaVersion: 2,
+    catalog: catalogInfo(rules),
+    rules: rules.map(
+      ({ id: ruleId, revision, basis, review, evidence, engine, appliesTo, scenario }) => {
+        const verdict = verdicts.get(ruleId)
+        let reason = '검사 완료'
+        if (verdict === 'manual') reason = '수동 검토 필요'
+        if (verdict === 'not-applicable') reason = '설정에서 제외 (사유 미기록)'
+        if (verdict === 'not-run')
+          reason = input.ranEngines.has(engine) ? '적용 대상 없음' : '엔진 미실행 또는 입력 없음'
+        return {
+          ruleId,
+          revision,
+          basis,
+          review,
+          evidence,
+          engine,
+          appliesTo,
+          scenario,
+          reason,
+          scopes: input.scopes?.filter((s) => s.ruleId === ruleId) ?? [],
+        }
+      },
+    ),
+  }
+  const baseline = input.baseline
+    ? compareBaseline(input.baseline, input.target, trace, ruleVerdicts)
+    : null
+  if (baseline) {
+    const added = new Set(baseline.added)
+    const pending = new Set(baseline.needsReview.flatMap((r) => r.fingerprints))
+    for (const f of findings) if (!pending.has(f.fingerprint)) f.isNew = added.has(f.fingerprint)
+  }
   return {
     tool: { name: 'krds-audit', version: input.toolVersion },
     target: input.target,
     summary,
     rules: ruleVerdicts,
     baseline,
+    trace,
   }
 }

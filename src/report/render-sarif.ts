@@ -51,6 +51,7 @@ export function renderSarif(rules: readonly Rule[], report: Report): string {
     version: '2.1.0',
     runs: [
       {
+        properties: { ...report.trace, baseline: report.baseline },
         tool: {
           driver: {
             name: report.tool.name,

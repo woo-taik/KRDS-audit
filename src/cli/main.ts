@@ -14,19 +14,16 @@ function summaryLine({ summary, baseline }: Report): string {
     `검사 안 함 ${summary['not-run']}`,
     `수동 점검 ${summary.manual}`,
   ]
-  if (baseline) counts.push(`새 위반 ${baseline.added.length}`, `해소 ${baseline.resolved.length}`)
-
+  if (baseline)
+    counts.push(
+      `새 위반 ${baseline.added.length}`,
+      `해소 ${baseline.resolved.length}`,
+      `미비교 ${baseline.uncompared.length}`,
+      `검토 범위 ${baseline.needsReview.length}`,
+    )
   return counts.join(' · ')
 }
 
-/**
- * 인자를 읽어 검사하고 파일을 쓴 뒤 종료 코드를 낸다.
- * - help·version은 stdout에 쓰고 0.
- * - CliUsageError·ConfigError·RuntimeCheckError(화면 검사를 돌리지 못함)는 stderr에 메시지(usage 오류면
- *   USAGE도)를 쓰고 보고서 없이 2. 그 밖의 예외는 던진다.
- * - 검사가 끝나면 stdout에 한 줄 요약을 쓴다: `미준수 N · 준수 N · 해당 없음 N · 검사 안 함 N · 수동 점검 N`,
- *   기준선을 견줬으면 ` · 새 위반 N · 해소 N`을 붙인다.
- */
 export async function main(argv: readonly string[], cwd: string, io: CliIo): Promise<number> {
   let command: CliCommand
   try {
@@ -49,7 +46,14 @@ export async function main(argv: readonly string[], cwd: string, io: CliIo): Pro
 
   try {
     const result = await runCheck(command.options, TOOL_VERSION)
-    for (const output of result.outputs) await io.writeFile(output.path, output.text)
+    for (const output of result.outputs) {
+      try {
+        await io.writeFile(output.path, output.text, output.exclusive)
+      } catch (error) {
+        throw new ConfigError('', output.path + ' 쓰기 실패: ' + (error as Error).message)
+      }
+      if (output.exclusive) io.stdout('기준선 저장: ' + output.path)
+    }
     io.stdout(summaryLine(result.report))
     return result.exitCode
   } catch (error) {

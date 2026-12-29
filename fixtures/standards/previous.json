@@ -1,0 +1,20 @@
+[
+  {
+    "sourceId": "krds-uiux-guide",
+    "edition": "2024.07",
+    "noticeUrl": "https://www.krds.go.kr/html/site/outline/outline_05.html",
+    "announcedOn": null,
+    "documentAsOf": null,
+    "effectiveFrom": null,
+    "attachmentSha256": null,
+    "state": "pending",
+    "changes": []
+  },
+  {
+    "sourceId": "wcag",
+    "edition": "2.2",
+    "noticeUrl": "https://www.w3.org/TR/WCAG22/",
+    "state": "pending",
+    "changes": []
+  }
+]

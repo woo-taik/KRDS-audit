@@ -1,7 +1,6 @@
+import { MIN_TARGET_PX } from '../../../catalog/rules.js'
 import { pageFinding } from '../scenario.js'
 import type { RuntimeRule } from '../types.js'
-
-const MIN = 24
 
 export const targetSize: RuntimeRule = {
   id: 'krds/target-size',
@@ -53,7 +52,7 @@ export const targetSize: RuntimeRule = {
           selector: window.__krds?.selector(target.element) ?? '',
           size: `${target.element.tagName.toLowerCase()} ${Math.round(target.rect.width)}x${Math.round(target.rect.height)}`,
         }))
-    }, MIN)
+    }, MIN_TARGET_PX)
 
     return small.map(({ selector, size }) =>
       pageFinding('krds/target-size', route, viewport, selector, size),

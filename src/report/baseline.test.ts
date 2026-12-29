@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareBaseline, parseBaseline, serializeBaseline } from './baseline.js'
+import { parseBaseline, serializeBaseline } from './baseline.js'
 
 describe('parseBaseline', () => {
   it('판 1의 식별자 목록을 읽는다', () => {
@@ -34,21 +34,37 @@ describe('serializeBaseline', () => {
   it('읽은 것을 다시 쓰면 같다', () => {
     const text = serializeBaseline(['c', 'a'])
 
-    expect(serializeBaseline(parseBaseline(text).fingerprints)).toBe(text)
+    const parsed = parseBaseline(text)
+    if (parsed.version !== 1) throw new Error()
+    expect(serializeBaseline(parsed.fingerprints)).toBe(text)
   })
 })
 
-describe('compareBaseline', () => {
-  it('새 것과 해소된 것을 정렬해 가른다', () => {
-    expect(compareBaseline(['d', 'a', 'c'], { version: 1, fingerprints: ['b', 'a', 'e'] })).toEqual(
-      { added: ['c', 'd'], resolved: ['b', 'e'] },
-    )
-  })
-
-  it('같으면 둘 다 비었다', () => {
-    expect(compareBaseline(['a'], { version: 1, fingerprints: ['a'] })).toEqual({
-      added: [],
-      resolved: [],
-    })
-  })
+describe('기준선 v2', () => {
+  const unit = {
+    ruleId: 'krds/gov-banner',
+    unit: 'scenario',
+    scopeHash: 'a'.repeat(64),
+    revision: 1,
+    engineVersion: 'x',
+    fingerprints: ['b'.repeat(16)],
+  }
+  const baseline = {
+    version: 2 as const,
+    target: 't',
+    catalogVersion: '1',
+    catalogHash: 'a'.repeat(64),
+    units: [unit],
+  }
+  it('저장하고 다시 읽어도 같다', () =>
+    expect(parseBaseline(serializeBaseline(baseline))).toEqual(baseline))
+  it.each([
+    [unit, unit],
+    [{ ...unit, revision: 0 }],
+    [{ ...unit, scopeHash: 'x' }],
+    [{ ...unit, fingerprints: ['typo'] }],
+    [],
+  ])('잘못된 범위 거부 %j', (...units) =>
+    expect(() => parseBaseline(JSON.stringify({ ...baseline, units }))).toThrow(),
+  )
 })

@@ -1,5 +1,6 @@
+import type { catalogInfo } from '../catalog/manifest.js'
 import type { RuleId } from '../catalog/rules.js'
-import type { Engine, Verdict } from '../catalog/types.js'
+import type { Rule, Engine, Verdict } from '../catalog/types.js'
 import type { PageFinding, SourceFinding } from '../engines/types.js'
 
 /** 엔진 셋이 낸 위반을 한 줄로 세운 것. */
@@ -21,17 +22,64 @@ export type RuleVerdict = {
   findings: FingerprintedFinding[]
 }
 
-export type Baseline = {
+export type LegacyBaseline = {
   version: 1
   /** 정렬했고 겹치지 않는다. */
   fingerprints: string[]
 }
 
+export type Scope = {
+  ruleId: string
+  unit: string
+  scopeHash: string
+  engineVersion: string
+  revision: number
+}
+export type BaselineUnit = Scope & { fingerprints: string[] }
+export type BaselineV2 = {
+  version: 2
+  target: string
+  catalogVersion: string
+  catalogHash: string
+  units: BaselineUnit[]
+}
+export type Baseline = LegacyBaseline | BaselineV2
+export type ComparisonIssue = {
+  ruleId: string
+  unit: string
+  reason:
+    | 'new-unit'
+    | 'revision'
+    | 'scope'
+    | 'engine'
+    | 'target'
+    | 'not-run'
+    | 'not-applicable'
+    | 'retired'
+    | 'manual'
+  fingerprints: string[]
+}
 export type BaselineComparison = {
-  /** 기준선에 없던 것. 이것이 하나라도 있으면 검사가 실패한다. */
+  previousCatalog: { version: string; hash: string } | null
+  version: 1 | 2
   added: string[]
-  /** 기준선에 있었는데 이제 없는 것 — 기준선을 줄이라고 알린다. 정렬했다. */
   resolved: string[]
+  uncompared: string[]
+  skipped: ComparisonIssue[]
+  needsReview: ComparisonIssue[]
+}
+export type RuleTrace = Pick<
+  Rule,
+  'revision' | 'basis' | 'review' | 'appliesTo' | 'scenario' | 'evidence' | 'engine'
+> & {
+  ruleId: string
+  reason: string
+  scopes: Scope[]
+}
+export type ReportTrace = {
+  schemaVersion: 2
+  catalog: ReturnType<typeof catalogInfo>
+  rules: RuleTrace[]
 }
 
 export type BuildReportInput = {
@@ -43,6 +91,7 @@ export type BuildReportInput = {
   ranEngines: ReadonlySet<Engine>
   /** 대상 설정이 해당 없다고 적은 규칙. 위반이 있어도 버린다. */
   notApplicable: ReadonlySet<RuleId>
+  scopes?: readonly Scope[]
   baseline: Baseline | null
 }
 
@@ -54,4 +103,5 @@ export type Report = {
   /** 카탈로그 순서. */
   rules: RuleVerdict[]
   baseline: BaselineComparison | null
+  trace: ReportTrace
 }

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { RULES } from '../catalog/rules.js'
 import type { Engine } from '../catalog/types.js'
@@ -14,16 +14,21 @@ import { RUNTIME_RULES } from '../engines/runtime/runtime-rules.js'
 import { runStatic } from '../engines/static/run-static.js'
 import { STATIC_RULES } from '../engines/static/static-rules.js'
 import type { PageFinding } from '../engines/types.js'
-import { parseBaseline, serializeBaseline } from '../report/baseline.js'
+import { parseBaseline, serializeBaseline, snapshotOf } from '../report/baseline.js'
 import { buildReport } from '../report/build-report.js'
 import { renderJson } from '../report/render-json.js'
 import { renderMarkdown } from '../report/render-markdown.js'
 import { renderSarif } from '../report/render-sarif.js'
 import type { AuditFinding, Baseline, Report } from '../report/types.js'
+import { executionScopes } from '../report/scopes.js'
 import { collectSources } from './collect-sources.js'
 import type { CheckOptions, CheckResult, OutputFile, ReportFormat } from './types.js'
 
-const readText = (path: string) => readFile(path, 'utf8').catch(() => null)
+const readText = (path: string) =>
+  readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null
+    throw new ConfigError('', path + ' 읽기 실패: ' + error.code)
+  })
 
 async function loadConfig(target: string): Promise<KrdsConfig> {
   const text = await readText(join(target, CONFIG_FILE))
@@ -33,22 +38,31 @@ async function loadConfig(target: string): Promise<KrdsConfig> {
 
 async function loadBaseline(path: string): Promise<Baseline | null> {
   const text = await readText(path)
-  return text === null ? null : parseBaseline(text)
+  if (text === null) return null
+  try {
+    return parseBaseline(text)
+  } catch (error) {
+    throw new ConfigError('baseline', path + ' ' + (error as Error).message)
+  }
 }
 
-async function runPages(url: string, config: KrdsConfig): Promise<PageFinding[]> {
-  if (!config.runtime) return []
+async function runPages(
+  url: string,
+  config: KrdsConfig,
+): Promise<{ findings: PageFinding[]; version: string | null }> {
+  if (!config.runtime) return { findings: [], version: null }
 
   const notApplicable = new Set<string>(config.notApplicable)
   const browser = await chromium.launch()
   try {
-    return await runRuntime({
+    const findings = await runRuntime({
       baseUrl: url,
       config: config.runtime,
       // 해당 없다고 한 규칙은 돌리지 않는다 — 시나리오가 비어 있는 규칙도 여기서 빠진다.
       rules: RUNTIME_RULES.filter((rule) => !notApplicable.has(rule.id)),
       browser,
     })
+    return { findings, version: browser.version() }
   } finally {
     await browser.close()
   }
@@ -67,24 +81,34 @@ function render(format: ReportFormat, report: Report): string {
 
 function exitCodeOf(report: Report, updateBaseline: boolean): 0 | 1 {
   if (updateBaseline) return 0
-  if (report.baseline) return report.baseline.added.length > 0 ? 1 : 0
+  if (report.baseline)
+    return report.baseline.added.length ||
+      report.baseline.needsReview.some((item) => item.fingerprints.length)
+      ? 1
+      : 0
   return report.summary.fail > 0 ? 1 : 0
 }
 
-/**
- * 한 번의 검사. 파일을 쓰지 않고 쓸 것을 돌려준다(`main`이 쓴다).
- *
- * 1. `<target>/krds.config.json`을 읽는다(없으면 ConfigError, 틀린 ConfigError는 그대로 던진다).
- * 2. CSS 엔진 → 정적 엔진. `url`이 있고 설정에 `runtime`이 있으면 chromium을 띄워 화면 엔진도 돌린다.
- * 3. 기준선 파일이 있으면 읽어 견준다. `updateBaseline`이면 견주지 않고 지금 식별자로 기준선을 낸다.
- * 4. 보고서를 형식마다 `<outDir>/krds-report.<형식>`으로 낸다.
- *
- * 종료 코드: `updateBaseline`이면 0. 기준선이 있으면 새 위반이 있을 때 1, 없으면 미준수 규칙이 있을 때 1.
- */
 export async function runCheck(options: CheckOptions, toolVersion: string): Promise<CheckResult> {
   const { target } = options
   const config = await loadConfig(target)
 
+  const baselinePath = join(target, ...config.baseline.split('/'))
+  const baseline = await loadBaseline(baselinePath)
+  const candidatePath = baseline ? baselinePath + '.candidate' : baselinePath
+  const sources = await collectSources(target, config)
+  if (options.updateBaseline) {
+    if (config.sources.length && !sources.length)
+      throw new ConfigError('sources', '대상 파일이 없어 기준선을 만들 수 없다')
+    if (
+      config.runtime &&
+      !options.url &&
+      RUNTIME_RULES.some((r) => !config.notApplicable.includes(r.id))
+    )
+      throw new ConfigError('runtime', '화면 검사 없이 기준선을 만들 수 없다 (--url 필요)')
+    if (baseline && (await readText(candidatePath)) !== null)
+      throw new ConfigError('baseline', '기존 후보 파일을 먼저 검토한다: ' + candidatePath)
+  }
   const cssSources = await Promise.all(
     config.css.map(async (file, index) => {
       const text = await readText(join(target, ...file.split('/')))
@@ -92,41 +116,62 @@ export async function runCheck(options: CheckOptions, toolVersion: string): Prom
       return { file, text }
     }),
   )
-  const css = runCss(cssSources, { rules: CSS_RULES, tailwindTheme: readTailwindTheme(target) })
-  const staticFindings = runStatic(await collectSources(target, config), {
+  const tailwindTheme = readTailwindTheme(target)
+  const css = runCss(cssSources, { rules: cssSources.length ? CSS_RULES : [], tailwindTheme })
+  const staticFindings = runStatic(sources, {
     rules: STATIC_RULES,
     config: config.static,
     resolveFontSize: css.resolveFontSize,
     globalReducedMotion: css.globalReducedMotion,
   })
 
-  const ranEngines = new Set<Engine>(['static', 'css'])
-  const pageFindings = options.url && config.runtime ? await runPages(options.url, config) : []
-  if (options.url && config.runtime) ranEngines.add('runtime')
-
+  const ranEngines = new Set<Engine>()
+  if (sources.length) ranEngines.add('static')
+  if (cssSources.length) ranEngines.add('css')
+  const pages =
+    options.url && config.runtime
+      ? await runPages(options.url, config)
+      : { findings: [], version: null }
+  if (pages.version) ranEngines.add('runtime')
+  const scopes = executionScopes(
+    config,
+    tailwindTheme?.text ?? null,
+    options.url,
+    pages.version,
+    ranEngines,
+  )
   const findings: AuditFinding[] = [
     ...css.findings.map((finding) => ({ kind: 'source' as const, ...finding })),
     ...staticFindings.map((finding) => ({ kind: 'source' as const, ...finding })),
-    ...pageFindings.map((finding) => ({ kind: 'page' as const, ...finding })),
+    ...pages.findings.map((finding) => ({ kind: 'page' as const, ...finding })),
   ]
 
-  const baselinePath = join(target, ...config.baseline.split('/'))
   const report = buildReport(RULES, {
     target: config.name,
     toolVersion,
     findings,
     ranEngines,
     notApplicable: new Set(config.notApplicable),
-    baseline: options.updateBaseline ? null : await loadBaseline(baselinePath),
+    baseline,
+    scopes,
   })
 
   const outputs: OutputFile[] = options.formats.map((format) => ({
     path: join(options.outDir, `krds-report.${format}`),
     text: render(format, report),
   }))
+  const samePath = (a: string, b: string) => resolve(a).toLowerCase() === resolve(b).toLowerCase()
+  if (
+    outputs.some(
+      (file) =>
+        samePath(file.path, baselinePath) || samePath(file.path, baselinePath + '.candidate'),
+    )
+  )
+    throw new ConfigError('baseline', '보고서 경로와 겹친다')
   if (options.updateBaseline) {
-    const fingerprints = report.rules.flatMap((rule) => rule.findings).map((f) => f.fingerprint)
-    outputs.push({ path: baselinePath, text: serializeBaseline(fingerprints) })
+    const snapshot = snapshotOf(report)
+    if (!snapshot.units.length) throw new ConfigError('baseline', '완료된 검사 범위가 없다')
+    outputs.push({ path: candidatePath, text: serializeBaseline(snapshot), exclusive: true })
   }
 
   return {
