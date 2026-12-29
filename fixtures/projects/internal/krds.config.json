@@ -1,0 +1,36 @@
+{
+  "name": "sample-internal",
+  "sources": [
+    "*.tsx"
+  ],
+  "css": [
+    "app.css"
+  ],
+  "policy": {
+    "catalogVersion": "2.0.0",
+    "asOf": "2026-12-29",
+    "agency": "public-institution",
+    "audience": "internal",
+    "style": "extended",
+    "features": {
+      "search": false,
+      "login": true,
+      "application": false,
+      "zoom": false
+    },
+    "gate": "required-new"
+  },
+  "runtime": {
+    "routes": [
+      {
+        "path": "/"
+      }
+    ],
+    "viewports": [
+      1280
+    ],
+    "selectors": {
+      "banner": "#banner"
+    }
+  }
+}

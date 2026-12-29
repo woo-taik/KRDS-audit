@@ -9,6 +9,7 @@ const config = (sources: string[], exclude: string[] = []): KrdsConfig => ({
   exclude,
   css: [],
   static: { navigateFunctions: ['navigate'], placeholderConstantPattern: /PLACEHOLDER/ },
+  policy: null,
   notApplicable: [],
   baseline: 'krds-baseline.json',
   runtime: null,

@@ -1,8 +1,7 @@
+import { axeRule } from './axe.js'
 import { axeAria } from './rules/axe-aria.js'
 import { contrast } from './rules/contrast.js'
-import { focusVisible } from './rules/focus-visible.js'
 import { govBanner } from './rules/gov-banner.js'
-import { reducedMotionRuntime } from './rules/reduced-motion-runtime.js'
 import { searchInputOnResults } from './rules/search-input-on-results.js'
 import { searchOnEveryScreen } from './rules/search-on-every-screen.js'
 import { searchResetConditions } from './rules/search-reset-conditions.js'
@@ -26,9 +25,11 @@ export const RUNTIME_RULES: readonly RuntimeRule[] = [
   searchResultCount,
   searchScopeShown,
   searchResetConditions,
-  reducedMotionRuntime,
-  focusVisible,
   targetSize,
   contrast,
   axeAria,
+  axeRule('krds/image-alternative'),
+  axeRule('krds/document-title'),
+  axeRule('krds/document-language'),
+  axeRule('krds/input-name'),
 ]

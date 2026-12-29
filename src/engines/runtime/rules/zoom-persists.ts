@@ -6,17 +6,21 @@ import { press, rootFontSize } from '../zoom.js'
 export const zoomPersists: RuntimeRule = {
   id: 'krds/zoom-persists',
   scope: 'scenario',
-  check: async ({ open, viewport, config }) => {
+  check: async ({ open, viewport, config, defer }) => {
     const route = firstRoute(config)
     const page = await open(route)
     const before = await rootFontSize(page)
 
     if (!(await press(page, config.selectors.zoomIn))) {
-      return [pageFinding('krds/zoom-persists', route, viewport, ':root', config.selectors.zoomIn)]
+      defer(':root', '확대 조작 불가')
+      return []
     }
     const chosen = await rootFontSize(page)
     // 눌러도 배율이 그대로면 유지할 것이 없다 — 그건 zoom-scales-text가 잡는다.
-    if (chosen === before) return []
+    if (chosen === before) {
+      defer(':root', '배율 변화가 없어 유지 여부를 확인할 수 없음')
+      return []
+    }
 
     const findings = []
 

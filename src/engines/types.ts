@@ -14,6 +14,7 @@ export type SourceFinding = {
 
 /** 화면 검사가 그린 페이지 안 한 요소를 가리키는 위반. */
 export type PageFinding = {
+  axeId?: string
   ruleId: RuleId
   /** 설정에 적은 경로(`/search?q=…`). */
   route: string

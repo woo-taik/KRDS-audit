@@ -50,7 +50,7 @@ const CONFIG: RuntimeConfig = {
 }
 
 const finding = (route: string, viewport: number, selector: string): PageFinding => ({
-  ruleId: 'krds/gov-banner',
+  ruleId: 'krds/contrast',
   route,
   viewport,
   selector,
@@ -61,7 +61,7 @@ describe('runRuntime', { timeout: 60_000 }, () => {
   it('페이지 규칙은 경로 × 폭마다 고정한 환경에서 돈다', async () => {
     const seen: unknown[] = []
     const probe: RuntimeRule = {
-      id: 'krds/gov-banner',
+      id: 'krds/contrast',
       scope: 'page',
       check: async ({ page, route, popup, viewport }) => {
         seen.push({
@@ -132,7 +132,7 @@ describe('runRuntime', { timeout: 60_000 }, () => {
 
   it('결과는 경로·폭·셀렉터·규칙 ID 순이다', async () => {
     const scatter: RuntimeRule = {
-      id: 'krds/gov-banner',
+      id: 'krds/contrast',
       scope: 'page',
       check: async ({ route, viewport }) => [
         finding(route, viewport, 'b'),
@@ -166,7 +166,7 @@ describe('runRuntime의 ready', { timeout: 60_000 }, () => {
     return {
       seen,
       rule: {
-        id: 'krds/gov-banner',
+        id: 'krds/contrast',
         scope: 'page',
         check: async ({ page }) => {
           seen.push(await page.evaluate(() => document.getElementById('app')?.textContent ?? ''))
@@ -209,7 +209,7 @@ describe('runRuntime의 경로별 ready와 실패', { timeout: 60_000 }, () => {
   it('경로에 적은 ready가 전역 값보다 먼저다', async () => {
     const seen: string[] = []
     const probe: RuntimeRule = {
-      id: 'krds/gov-banner',
+      id: 'krds/contrast',
       scope: 'page',
       check: async ({ page, ready }) => {
         seen.push(
@@ -255,7 +255,7 @@ describe('runRuntime의 경로별 ready와 실패', { timeout: 60_000 }, () => {
   })
 
   it('준비 셀렉터가 timeout 안에 안 보여도 RuntimeCheckError다', async () => {
-    const probe: RuntimeRule = { id: 'krds/gov-banner', scope: 'page', check: async () => [] }
+    const probe: RuntimeRule = { id: 'krds/contrast', scope: 'page', check: async () => [] }
 
     await expect(
       runRuntime({
@@ -271,4 +271,30 @@ describe('runRuntime의 경로별 ready와 실패', { timeout: 60_000 }, () => {
       }),
     ).rejects.toBeInstanceOf(RuntimeCheckError)
   })
+})
+it('팝업 제외 규칙은 해당 경로를 열지 않는다', async () => {
+  for (const id of ['krds/gov-banner', 'krds/search-on-every-screen'] as const) {
+    const seen: string[] = []
+    const rule: RuntimeRule = {
+      id,
+      scope: 'page',
+      check: async ({ route }) => {
+        seen.push(route)
+        return []
+      },
+    }
+    await runRuntime({
+      baseUrl: server.baseUrl,
+      browser,
+      config: {
+        ...CONFIG,
+        routes: [
+          { path: '/does-not-exist', popup: true, ready: null },
+          { path: '/', popup: false, ready: null },
+        ],
+      },
+      rules: [rule],
+    })
+    expect(seen).toEqual(['/', '/'])
+  }
 })

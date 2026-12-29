@@ -38,6 +38,9 @@ export function renderSarif(rules: readonly Rule[], report: Report): string {
 
       return result.findings.map((finding) => ({
         ruleId: finding.ruleId,
+        ...(finding.kind === 'page' && finding.axeId
+          ? { properties: { axeId: finding.axeId } }
+          : {}),
         level: SARIF_LEVEL[rule?.level ?? 'required'],
         message: { text: `${rule?.title ?? finding.ruleId}: ${finding.snippet}` },
         partialFingerprints: { krds: finding.fingerprint },

@@ -73,7 +73,20 @@ export type RuntimeConfig = {
 }
 
 /** 기본값을 채운 설정. 엔진은 이것만 받는다. */
+export type Feature = 'search' | 'login' | 'application' | 'zoom'
+export type Policy = {
+  catalogVersion: string
+  asOf: string
+  agency: 'central' | 'local' | 'public-institution'
+  audience: 'public' | 'internal'
+  style: 'standard' | 'extended'
+  features: Record<Feature, boolean | null>
+  gate: 'all-new' | 'required-new'
+  exceptions: { ruleId: RuleId; reason: string; evidenceRef: string; reviewBy: string }[]
+}
+
 export type KrdsConfig = {
+  policy: Policy | null
   name: string
   /** 정적 엔진이 읽을 TS·TSX glob. */
   sources: string[]

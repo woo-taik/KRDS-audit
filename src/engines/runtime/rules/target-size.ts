@@ -5,20 +5,13 @@ import type { RuntimeRule } from '../types.js'
 export const targetSize: RuntimeRule = {
   id: 'krds/target-size',
   scope: 'page',
-  check: async ({ page, route, viewport }) => {
+  check: async ({ page, route, viewport, defer }) => {
     const small = await page.evaluate((min) => {
       const CANDIDATES =
         'a[href], button, input:not([type="hidden"]), select, textarea, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"])'
 
-      /** 문장 안 링크(WCAG 2.5.8 inline 예외) — 부모 글이 링크 글보다 길다. */
-      const inSentence = (element: Element) =>
-        element instanceof HTMLAnchorElement &&
-        getComputedStyle(element).display === 'inline' &&
-        (element.parentElement?.textContent?.trim().length ?? 0) >
-          (element.textContent?.trim().length ?? 0)
-
       const targets = [...document.querySelectorAll(CANDIDATES)]
-        .filter((element) => window.__krds?.visible(element) && !inSentence(element))
+        .filter((element) => window.__krds?.visible(element))
         .map((element) => {
           const rect = element.getBoundingClientRect()
           return {
@@ -50,12 +43,19 @@ export const targetSize: RuntimeRule = {
         })
         .map((target) => ({
           selector: window.__krds?.selector(target.element) ?? '',
+          inline:
+            target.element instanceof HTMLAnchorElement &&
+            getComputedStyle(target.element).display === 'inline',
           size: `${target.element.tagName.toLowerCase()} ${Math.round(target.rect.width)}x${Math.round(target.rect.height)}`,
         }))
     }, MIN_TARGET_PX)
 
-    return small.map(({ selector, size }) =>
-      pageFinding('krds/target-size', route, viewport, selector, size),
-    )
+    return small.flatMap(({ selector, size, inline }) => {
+      if (inline) {
+        defer(selector, '인라인 링크 간격 예외 확인')
+        return []
+      }
+      return pageFinding('krds/target-size', route, viewport, selector, size)
+    })
   },
 }

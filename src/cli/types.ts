@@ -12,6 +12,7 @@ export type CheckOptions = {
   /** 보고서를 쓸 폴더(절대 경로). */
   outDir: string
   updateBaseline: boolean
+  verifyEvidence?: boolean
 }
 
 export type CliCommand =

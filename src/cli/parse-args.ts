@@ -6,6 +6,7 @@ import type { CliCommand, ReportFormat } from './types.js'
 export class CliUsageError extends Error {}
 
 export const USAGE = `krds-audit check <대상 폴더> [--url <주소>] [--format md,json,sarif] [--out <폴더>] [--update-baseline]
+krds-audit verify-evidence <대상 폴더> [--url <주소>] [--format md,json,sarif] [--out <폴더>]
 
   --url              떠 있는 대상 앱. 없으면 화면 규칙은 검사 안 함이다.
   --format           보고서 형식, 쉼표로 여럿. 기본 md.
@@ -45,7 +46,7 @@ function url(value: string | undefined): string | null {
 
 /**
  * `node:util`의 `parseArgs`(strict)로 읽는다. `cwd`는 상대 경로를 풀 기준이다.
- * - 명령은 `check` 하나다. 인자 없이 부르거나 `-h`면 help, `-v`면 version.
+ * - 인자 없이 부르거나 `-h`면 help, `-v`면 version.
  * - `--format`은 쉼표로 가르고 겹친 것을 없앤다. 모르는 형식은 CliUsageError.
  * - `--url`은 http·https만 받는다.
  * - 대상 폴더가 없거나 둘 이상이면, 모르는 옵션이면 CliUsageError.
@@ -76,15 +77,19 @@ export function parseArgs(argv: readonly string[], cwd: string): CliCommand {
   if (positionals.length === 0) return { kind: 'help' }
 
   const [command, ...targets] = positionals
-  if (command !== 'check') throw new CliUsageError(`모르는 명령이다: '${command}'`)
+  if (command !== 'check' && command !== 'verify-evidence')
+    throw new CliUsageError(`모르는 명령이다: '${command}'`)
   if (targets.length !== 1) throw new CliUsageError('대상 폴더를 하나 적는다')
 
+  if (command === 'verify-evidence' && values['update-baseline'])
+    throw new CliUsageError('증빙 확인 중 기준선을 바꿀 수 없다')
   const target = resolve(cwd, targets[0] ?? '')
 
   return {
     kind: 'check',
     options: {
       target,
+      ...(command === 'verify-evidence' ? { verifyEvidence: true } : {}),
       url: url(values.url),
       formats: formats(values.format),
       outDir:

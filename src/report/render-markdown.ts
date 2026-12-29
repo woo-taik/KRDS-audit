@@ -10,13 +10,15 @@ const REASONS: Record<ComparisonIssue['reason'], string> = {
   'not-run': '검사 안 함',
   'not-applicable': '해당 없음',
   retired: '폐지',
-  manual: '수동 전환',
+  manual: '수동 확인 필요',
 }
 const CONDITIONS: Record<Rule['appliesTo'], string> = {
   all: '전체',
   'non-popup': '팝업 제외',
   search: '검색',
   zoom: '확대',
+  login: '로그인',
+  application: '신청',
 }
 const LEVEL_LABEL: Record<Level, string> = {
   required: '필수',
@@ -37,13 +39,14 @@ const VERDICT_ORDER: { verdict: Verdict; label: string }[] = [
 const code = (text: string) => (text.includes('`') ? `\`\` ${text} \`\`` : `\`${text}\``)
 
 function findingLine(finding: FingerprintedFinding): string {
+  const axe = finding.kind === 'page' && finding.axeId ? ' · axe ' + code(finding.axeId) : ''
   const mark = finding.isNew ? '**새** ' : ''
   const where =
     finding.kind === 'source'
       ? code(`${finding.file}:${finding.line}:${finding.column}`)
       : `${code(finding.route)} @${finding.viewport}px ${code(finding.selector)}`
 
-  return `- ${mark}${where} — ${code(finding.snippet)}`
+  return `- ${mark}${where} — ${code(finding.snippet)}${axe}`
 }
 
 /** 사람이 읽는 보고서. 모양은 `render-markdown.test.ts`의 기대 문자열이 정본이다. */
@@ -96,6 +99,7 @@ export function renderMarkdown(rules: readonly Rule[], report: Report): string {
     }
   }
 
+  const cell = (v: string) => v.replaceAll('|', '\\|').replace(/[\r\n]+/g, ' ')
   const { catalog, rules: rows } = report.trace
   lines.push(
     '## 검사 기준과 확인 범위',
@@ -114,11 +118,76 @@ export function renderMarkdown(rules: readonly Rule[], report: Report): string {
   )
   for (const r of rows) {
     const refs = r.basis.map((b) => `[${b.doc} ${b.edition} ${b.clause}](${b.url})`).join(' · ')
-    const scope = `${CONDITIONS[r.appliesTo]} · ${r.reason} (${r.scopes.length})`
+    const scope = `${CONDITIONS[r.appliesTo]} · ${cell(r.reason)} · 완료 ${r.completed}/시도 ${r.attempted}`
     const review = [r.review, r.evidence].filter(Boolean).join(' · ')
     lines.push(`| ${r.ruleId} | ${r.revision} | ${refs} | ${scope} | ${review} |`)
   }
   lines.push('')
+  const { policy, verification } = report.trace
+  if (policy)
+    lines.push(
+      '사업 기준일 ' +
+        policy.asOf +
+        ' · ' +
+        policy.agency +
+        ' · ' +
+        policy.audience +
+        ' · ' +
+        policy.style +
+        ' · ' +
+        policy.gate,
+      '',
+    )
+  lines.push(
+    '## 조항별 검수표',
+    '',
+    '| 근거 | 규칙 | 단계 · 담당 | 적용 조건 · 상태 | 자동 대응 | 잔여 검토 |',
+    '| --- | --- | --- | --- | --- | --- |',
+  )
+  for (const row of rows.filter((r) => r.engine === 'manual')) {
+    const clauses = row.basis.map((b) => b.doc + ' ' + b.clause).join(' · ')
+    const linked = row.linkedRuleIds.length
+      ? '부분 대응 · ' + row.linkedRuleIds.join(', ')
+      : '자동 미구현'
+    const condition = row.appliesTo === 'all' ? '전체' : '조건부 · ' + CONDITIONS[row.appliesTo]
+    lines.push(
+      `| ${clauses} | ${row.ruleId} | ${row.phase} · ${row.owner} | ${condition} · ${cell(row.applicability.reason)} | ${linked} | ${cell(row.review)} |`,
+    )
+  }
+  lines.push('')
+  const notes = rows.flatMap((r) => r.notes)
+  if (notes.length) {
+    lines.push('## 측정 보류와 대상 없음', '')
+    for (const n of notes)
+      lines.push(
+        `- ${n.ruleId} · ${code(n.unit)} · ${code(n.selector)} · ${n.axeId ?? ''} ${cell(n.detail)}`,
+      )
+    lines.push('')
+  }
+  if (verification) {
+    lines.push('## 재검수 목록', '', '미완료 ' + verification.issues.length + '건', '')
+    for (const issue of verification.issues)
+      lines.push('- ' + issue.ruleId + ' · ' + cell(issue.reason))
+    lines.push(
+      '',
+      '## 증빙 대장',
+      '',
+      '| 규칙 | 검토 키 | 요구사항 · 과업 | 증빙 · 담당 | 검토일 · 재검토일 | 결과 · 사유 |',
+      '| --- | --- | --- | --- | --- | --- |',
+    )
+    for (const { ruleId, reviewKey, record: r } of verification.rows) {
+      const values = r
+        ? [
+            r.requirementId + ' · ' + r.taskId,
+            r.evidenceRef + ' · ' + r.reviewer,
+            r.reviewedOn + ' · ' + r.reviewBy,
+            r.result + ' · ' + r.reason,
+          ]
+        : ['', '', '', '누락']
+      lines.push(`| ${ruleId} | ${code(reviewKey)} | ${values.map(cell).join(' | ')} |`)
+    }
+    lines.push('')
+  }
   if (report.baseline) {
     const b = report.baseline
     lines.push('## 기준선 v' + b.version + ' 비교 범위', '')

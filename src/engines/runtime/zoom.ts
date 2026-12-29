@@ -1,8 +1,6 @@
+import { ZOOM_STEPS } from '../../catalog/rules.js'
 import type { Page } from 'playwright'
 import type { RuntimeConfig } from '../../config/types.js'
-
-/** 단계를 찾을 때 한쪽으로 누르는 최대 횟수 — 끝이 없는 컨트롤에서 멈추려고. */
-const MAX_PRESSES = 20
 
 export const rootFontSize = (page: Page) =>
   page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize))
@@ -20,13 +18,18 @@ export async function press(page: Page, selector: string): Promise<boolean> {
 export async function zoomSteps(page: Page, config: RuntimeConfig): Promise<number[]> {
   const { zoomIn, zoomOut } = config.selectors
 
-  for (let i = 0; i < MAX_PRESSES; i++) {
+  if (
+    !(await page.locator(zoomIn).first().isVisible()) ||
+    !(await page.locator(zoomOut).first().isVisible())
+  )
+    return []
+  for (let i = 0; i < ZOOM_STEPS; i++) {
     const before = await rootFontSize(page)
     if (!(await press(page, zoomOut)) || (await rootFontSize(page)) === before) break
   }
 
   const steps = [await rootFontSize(page)]
-  for (let i = 0; i < MAX_PRESSES; i++) {
+  for (let i = 0; i < ZOOM_STEPS; i++) {
     if (!(await press(page, zoomIn))) break
     const size = await rootFontSize(page)
     if (steps.includes(size)) break

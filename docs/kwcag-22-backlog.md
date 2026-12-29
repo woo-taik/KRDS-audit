@@ -2,7 +2,7 @@
 
 [구현 계획으로 돌아가기](./standards-update-plan.md) · 검토일 2026-12-29
 
-[KS X OT0003:2022 열람본](https://www.webwatch.or.kr/static/homepage/attach/sa/korea_contents_law2.2.pdf)의 5~8장 조항 번호를 사용했다. [행정안전부의 33개 항목 전환 공지](https://www.mois.go.kr/frt/bbs/type013/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000006&nttId=118639)와 [인증기관 심사 안내](https://www.wa.or.kr/m1/sub3.asp)를 함께 확인했다. 표의 질문과 테스트는 구현 제안이다. 현행 카탈로그에는 KWCAG 근거가 아직 연결되지 않았다.
+[KS X OT0003:2022 열람본](https://www.webwatch.or.kr/static/homepage/attach/sa/korea_contents_law2.2.pdf)의 5~8장 조항 번호를 사용했다. [행정안전부의 33개 항목 전환 공지](https://www.mois.go.kr/frt/bbs/type013/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000006&nttId=118639)와 [인증기관 심사 안내](https://www.wa.or.kr/m1/sub3.asp)를 함께 확인했다. 표의 질문과 테스트는 구현 제안이다. CLI 0.3.0에서 33개 조항과 1차 자동 검사 5종을 연결했다. 규칙별 담당과 증빙은 [운영 방법](./standards-usage.md)에 따라 생성한 검수표에서 확인한다.
 
 **읽는 법** — ‘1차’는 우선 구현할 자동 검사 5종, ‘확장’은 전제와 예외를 검증한 뒤 도입할 부분 검사, ‘수동’은 절차와 증빙을 먼저 제공할 항목이다. 자동 검사 행에도 사람의 검토가 남는다. 하나의 관찰 결과가 여러 근거에 대응하면 위반은 한 번만 기록한다. 실제 구현 뒤 항목표는 `src/catalog/rules.ts`에서 생성한다.
 

@@ -1,3 +1,4 @@
+import { excludesPopup } from '../catalog/resolve-scope.js'
 import { createRequire } from 'node:module'
 import { digest } from '../catalog/manifest.js'
 import { RULES } from '../catalog/rules.js'
@@ -70,7 +71,7 @@ export function executionScopes(
       continue
     }
     for (const route of runtime.routes) {
-      if (route.popup && rule.appliesTo === 'non-popup') continue
+      if (route.popup && excludesPopup(rule)) continue
       for (const width of runtime.viewports)
         record(pageUnit(route.path, width), [common, route, width], version)
     }

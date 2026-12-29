@@ -55,6 +55,8 @@ export async function main(argv: readonly string[], cwd: string, io: CliIo): Pro
       if (output.exclusive) io.stdout('기준선 저장: ' + output.path)
     }
     io.stdout(summaryLine(result.report))
+    const verification = result.report.trace.verification
+    if (verification) io.stdout('검수 미완료 ' + verification.issues.length + '건')
     return result.exitCode
   } catch (error) {
     if (!(error instanceof ConfigError) && !(error instanceof RuntimeCheckError)) throw error

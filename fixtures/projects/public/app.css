@@ -1,0 +1,3 @@
+@theme { --font-sans: 'Pretendard GOV', sans-serif; --text-base: 1.0625rem; }
+@media (prefers-reduced-motion: reduce) { * { animation: none; transition: none; } }
+@media (forced-colors: active) { a { color: LinkText; } }

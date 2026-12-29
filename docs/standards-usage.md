@@ -1,6 +1,6 @@
-# krds-audit 0.2.0 운영 방법
+# krds-audit 0.3.0 운영 방법
 
-카탈로그 1.0.0 · 보고서 스키마 2 · 기준선 v1 읽기, v2 읽기·생성
+카탈로그 2.0.0 · 보고서 스키마 3 · 기준선 v1 읽기, v2 읽기·생성
 
 ## 개정 확인
 
@@ -15,7 +15,7 @@ pnpm --silent standards:status -- --as-of 2026-12-29
 - `catalog`는 카탈로그의 규칙별 판정 개정번호, 적용 조건, 문서 판·조항, 추가 확인 사항을 출력한다. `pnpm build` 시 검증한 명세가 `dist/catalog/manifest.json`에도 생성된다.
 - `diff`는 두 대장을 읽고 추가·누락·첨부 교체·조항 변경 후보를 출력한다. 예제는 식별자·푸터·로그인 세 건이 모두 미매핑이다. `unmapped`는 구현 필요 여부를 사람이 검토해야 한다는 뜻이다. `brokenReferences`는 대장에 없는 참조 문서, `issues`는 실패 또는 원본 해시 누락을 나타낸다. 새 문서의 조항이 없으면 `documentWide`로 표시한다. 변경 후보가 있어도 분석을 완료하면 종료 코드 0이다.
 - `status`의 날짜는 필수다. 날짜 뒤에 로컬 파일 경로를 추가할 수 있고, 기본값은 현재 디렉터리의 `standards.json`이다. 검토 대기, 확인 실패, 기한 경과, 확인 기록·원문 해시 누락, 승인 판과 설치 판 불일치는 종료 코드 1이다. 예정 상태만 있으면 0이다. 명령 사용법·입력 오류는 2다.
-- 제공한 대장은 검토 시작용이다. **기본 대장은 미확인 상태로 종료 코드 1**이 정상이다. 실제 규칙에 연결된 문서는 KRDS와 WCAG이며, KWCAG·공공 SI 자료를 대장에 추가해도 자동 판정은 바뀌지 않는다. `installedEdition`은 참조 판을 가리키며 원문 전체 검증이나 인증 완료를 의미하지 않는다.
+- 제공한 대장은 검토 시작용이다. **기본 대장은 미확인 상태로 종료 코드 1**이 정상이다. KRDS·WCAG·KWCAG·편의성·공공 SI 문서의 판과 조항이 카탈로그에 연결돼 있다. 대장 갱신만으로 설치한 판정 코드는 바뀌지 않는다. `installedEdition`은 참조 판을 가리키며 원문 전체 검증이나 인증 완료를 의미하지 않는다.
 
 ## 로컬 대장 작성
 
@@ -43,8 +43,76 @@ pnpm exec node dist/cli/bin.js check ./frontend --url http://127.0.0.1:5173 --fo
 1. 대상의 `krds.config.json`을 읽는다. 화면을 검사할 때는 해당 앱 주소를 명시한다. 파일을 찾지 못한 정적 검사와 빈 CSS 목록은 검사 안 함이다. 화면이 설정된 경우 해당 규칙이 모두 제외되지 않았다면 기준선 생성에 `--url`이 필요하다.
 2. v1은 기존 식별자와 새 식별자를 구분한다. 사라진 ID는 과거 범위를 확인할 수 없어 미비교로 유지한다. v2는 같은 대상·규칙·판정 개정번호·엔진 판·범위일 때만 해소를 집계한다. 보통 화면은 경로와 폭별, 시나리오는 설정 단위로 비교한다.
 3. 보고서의 `trace`에 카탈로그 판·해시와 검사 범위를 기록한다. `baseline.skipped`는 비교하지 못한 이전 범위, `uncompared`는 그 식별자, `needsReview`는 재검토할 현재 범위다. 비교 불가 위반은 `isNew: null`로 남는다. SARIF의 실행 정보는 `runs[0].properties`에 있다.
-4. 기준선이 없으면 전체 위반, 있으면 새 위반이나 재검토 범위에 남은 위반이 있을 때 검사 종료 코드가 1이다. 수동 검토와 미실행은 별도로 확인한다. 기준선 생성 성공은 0이다.
+4. 기본 정책에서 기준선이 없으면 전체 위반, 있으면 새 위반이나 재검토 범위에 남은 위반이 있을 때 검사 종료 코드가 1이다. 수동 검토와 미실행은 별도로 확인한다. 기준선 생성 성공은 0이다.
 5. `--update-baseline`은 최초에만 설정 경로에 직접 쓴다. 기존 파일이 있으면 비교 결과와 함께 `<기존 경로>.candidate`를 생성한다. 기존 후보가 있으면 종료 코드 2로 중단한다. 승인 전에는 후보를 기존 기준선으로 바꾸지 않는다. 승인 시 이전 패키지·설정·기준선을 함께 백업하고 후보를 설정 경로로 교체한다. 복구 시 세 파일을 같은 판으로 되돌린다.
+
+## 사업별 적용 범위
+
+`krds.config.json`에 다음과 같이 `policy`를 추가한다. 전체 예제는 `fixtures/projects/public`과 `fixtures/projects/internal`에 있다. 사업명이 같은 다른 시스템이 증빙을 공유하지 않도록 `name`에 고유한 사업 식별자를 쓴다.
+
+```json
+{
+  "policy": {
+    "catalogVersion": "2.0.0",
+    "asOf": "2026-12-29",
+    "agency": "public-institution",
+    "audience": "internal",
+    "style": "extended",
+    "features": { "search": false, "login": true, "application": false, "zoom": false },
+    "gate": "required-new",
+    "exceptions": [
+      {
+        "ruleId": "krds/motion-reduce",
+        "reason": "별도 검수 일정으로 이관",
+        "evidenceRef": "SCOPE-07",
+        "reviewBy": "2027-03-31"
+      }
+    ]
+  }
+}
+```
+
+- 설치된 카탈로그와 `catalogVersion`이 같아야 한다. 기준일 `asOf`는 실행자가 명시하고 갱신한다. 기관은 `central`, `local`, `public-institution`, 공개 범위는 `public`, `internal`, 스타일은 `standard`, `extended`를 지원한다. 기관·스타일은 검수 맥락과 증빙 키에 사용한다. 기관별 법적 의무는 별도 검토한다.
+- 기능에 `false`를 쓰면 해당 기능 전용 자동·수동 규칙을 함께 제외한다. 생략하거나 `null`로 쓰면 적용 검토가 남는다. 검색 미제공 시에도 편의성 4-1-1에서 미제공 사유를 확인한다. 화면 검사에서 검색이 활성화되면 검색 셀렉터와 활성 시나리오가 필요하다. 내부망에서 배너 선택자를 생략하면 배너 적용을 보류한다.
+- 정책이 없으면 기존 설정을 사용한다. 정책과 기존 `notApplicable` 목록을 동시에 사용하지 않는다. 적용 중인 필수 항목의 예외나 만료된 예외는 검토 대기다. 검토 기한 당일까지 유효하다. 보류된 범위나 측정이 있으면 기준선을 저장할 수 없다.
+- `check`의 `required-new`는 신규 필수 위반만 차단한다. 기준선이 없으면 모든 필수 위반이 대상이다. `all-new`는 권장과 비교 불가 위반도 차단한다. 두 정책 모두 보류·수동·미실행을 별도 출력하므로 CI에서는 아래 검증도 함께 실행한다.
+
+## 증빙 검증
+
+```powershell
+pnpm exec node dist/cli/bin.js verify-evidence ./frontend --url http://127.0.0.1:5173 --format 'md,json,sarif' --out ./frontend/reports/evidence
+```
+
+정책이 필수다. `--update-baseline`과 함께 사용하지 않는다. 첫 실행은 대상 폴더에 증빙 파일이 없어도 검수표와 재검수 목록을 만든다. 담당자는 `trace.verification.rows`의 `ruleId`와 `reviewKey`를 해당 검토 기록에 붙이고 대상 폴더의 `krds-evidence.json`에 배열로 저장한다. 한 규칙에서 여러 화면을 확인할 때는 과업과 증빙 묶음의 식별자를 사용한다.
+
+```json
+[
+  {
+    "ruleId": "krds/kwcag-6-4-2",
+    "reviewKey": "이 자리에 해당 보고서의 검토 키를 복사",
+    "requirementId": "RFP-12",
+    "taskId": "SCREEN-03",
+    "evidenceRef": "TEST-17",
+    "reviewer": "접근성 검토자",
+    "reviewedOn": "2026-12-20",
+    "reviewBy": "2027-03-31",
+    "result": "pass",
+    "reason": "탭 제목과 본문 제목을 화면 전환 전후로 대조함"
+  }
+]
+```
+
+- 모든 필드가 필수다. 결과는 `pass`, `fail`, `not-applicable` 중 하나다. 해당 없음에도 판단 근거를 쓴다. 증빙과 보고서는 사업 측에서 보관한다. 개인 이름·계정·내부 URL 대신 역할과 참조 ID를 쓴다. 도구는 참조 자료를 열거나 서명·승인 권한·진위를 확인하지 않는다.
+- 검토 키는 대상과 사업 맥락, 해당 규칙과 연결된 자동 판정의 개정번호·조항 판·검사 범위·보류 내역, 통합시험의 화면 목록 등을 사용한다. 기준일 자체나 무관한 규칙 개정은 키를 바꾸지 않는다. 소스 변경분의 재검토와 승인 절차는 사업 측에서 관리한다.
+- 검증 완료는 0, 미실행·적용 미확정·필수 위반·필수 기준선 재검토·증빙 누락·검토 키 불일치·미래 검토일·만료·수동 미준수는 1이다. 형식·구성·실행 오류는 2다. 자동 위반은 증빙으로 해제할 수 없다. `standards:status`는 따로 실행한다.
+
+## 조항별 검수표와 측정 한계
+
+총 115개 규칙 중 30개는 자동 검사이고 85개는 수동 검토다. [KWCAG 표준 열람본](https://www.webwatch.or.kr/static/homepage/attach/sa/korea_contents_law2.2.pdf)의 33개 조항에 수동 절차와 증빙을 연결했다. 1차 자동 검사는 이미지 대체 이름·본문 건너뛰기·문서 제목·기본 언어·입력 이름의 일부를 확인한다. 종전 `krds/axe-aria`에서 개별 axe 검사를 분리했다. `trace.rules[].notes`에서 보류와 대상 없음을 구분한다. 보류와 위반은 함께 남을 수 있다. 초점 표시와 실제 동작 감소는 사람이 확인한다.
+
+행정안전부 [품질관리 가이드 공지](https://www.mois.go.kr/frt/bbs/type013/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000006&nttId=118639)와 같은 제목·기준일의 [공개 열람본 90~92쪽](https://www.websoul.co.kr/images/consulting/integrated-quality/%EC%A0%84%EC%9E%90%EC%A0%95%EB%B6%80%20%EC%9B%B9%EC%82%AC%EC%9D%B4%ED%8A%B8%20%ED%92%88%EC%A7%88%EA%B4%80%EB%A6%AC%20%EA%B0%80%EC%9D%B4%EB%93%9C%2820250630%EA%B8%B0%EC%A4%80%29.pdf#page=90)을 토대로 편의성 항목 43개의 번호와 내용을 대조했다. 공식 첨부와 열람본의 파일 동일성은 확인 전이다. 조항별 검수표에서 조건, 부분 자동 대응과 자동 미구현, 담당, 추가 확인 사항을 본다. 공공 SI의 발주·설계·통합시험·검수·운영 기록은 사업별 계약과 적용 판에 따라 검토한다. 개발 단계는 자동 검사 결과를 참조한다. 이 보고서는 인증 또는 법적 적합성 판단을 제공하지 않는다.
+
+화면 검사는 `--url`과 같은 프로토콜·호스트·포트의 HTTP 요청 및 대응 WebSocket만 허용하고 서비스 워커를 차단한다. 외부 자원이나 이동이 차단되면 미완료 오류로 중단한다. 문서 리다이렉트를 피하도록 최종 화면 경로를 설정한다. 요청 방식을 바꾸는 리다이렉트와 스트리밍 응답에 제약이 있으므로 격리된 시험 환경에서 로컬 자원과 고정 데이터를 사용하고 네트워크 정책도 별도로 제한한다.
 
 ## 폐쇄망 검증
 
@@ -54,7 +122,7 @@ pnpm exec node dist/cli/bin.js check ./frontend --url http://127.0.0.1:5173 --fo
 
 ```powershell
 New-Item -ItemType Directory -Path ./verify
-tar -xf ./krds-audit-0.2.0.tgz -C ./verify
+tar -xf ./krds-audit-0.3.0.tgz -C ./verify
 Copy-Item -LiteralPath ./pnpm-lock.yaml -Destination ./verify/package
 Set-Location ./verify/package
 pnpm install --offline --prod --frozen-lockfile --ignore-scripts

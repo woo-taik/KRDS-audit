@@ -1,3 +1,7 @@
+import type { Applicability } from '../catalog/resolve-scope.js'
+import type { Policy } from '../config/types.js'
+import type { ReviewNote } from '../engines/runtime/types.js'
+import type { EvidenceCheck } from './evidence.js'
 import type { catalogInfo } from '../catalog/manifest.js'
 import type { RuleId } from '../catalog/rules.js'
 import type { Rule, Engine, Verdict } from '../catalog/types.js'
@@ -70,14 +74,23 @@ export type BaselineComparison = {
 }
 export type RuleTrace = Pick<
   Rule,
-  'revision' | 'basis' | 'review' | 'appliesTo' | 'scenario' | 'evidence' | 'engine'
+  'level' | 'revision' | 'basis' | 'review' | 'appliesTo' | 'scenario' | 'evidence' | 'engine'
 > & {
   ruleId: string
+  linkedRuleIds: string[]
   reason: string
+  attempted: number
+  completed: number
+  notes: ReviewNote[]
+  applicability: Applicability
+  owner: string
+  phase: string
   scopes: Scope[]
 }
 export type ReportTrace = {
-  schemaVersion: 2
+  schemaVersion: 3
+  policy: Policy | null
+  verification: EvidenceCheck | null
   catalog: ReturnType<typeof catalogInfo>
   rules: RuleTrace[]
 }
@@ -92,6 +105,10 @@ export type BuildReportInput = {
   /** 대상 설정이 해당 없다고 적은 규칙. 위반이 있어도 버린다. */
   notApplicable: ReadonlySet<RuleId>
   scopes?: readonly Scope[]
+  counts?: { static: number; css: number }
+  plan?: ReadonlyMap<RuleId, Applicability>
+  policy?: Policy | null
+  notes?: ReviewNote[]
   baseline: Baseline | null
 }
 

@@ -38,15 +38,15 @@ it('시행일 경계, 확인 실패와 승인 판 차이, 기한 초과를 구�
     checkedOn: '2026-12-01',
     checkDue: '2026-12-02',
   })
-  expect(status(records, '2027-03-31').documents[0]?.alerts).toEqual([
-    'overdue',
-    'check-failed',
-    'pending',
-    'scheduled',
-    'edition-mismatch',
-  ])
-  expect(status(records, '2027-04-01').documents[0]?.alerts).toContain('effective-unreviewed')
-  expect(status(records, '2027-04-01').documents[1]?.alerts).toContain('no-record')
+  expect(
+    status(records, '2027-03-31').documents.find((d) => d.sourceId === guide.sourceId)?.alerts,
+  ).toEqual(['overdue', 'check-failed', 'pending', 'scheduled', 'edition-mismatch'])
+  expect(
+    status(records, '2027-04-01').documents.find((d) => d.sourceId === guide.sourceId)?.alerts,
+  ).toContain('effective-unreviewed')
+  expect(
+    status(records, '2027-04-01').documents.find((d) => d.sourceId === 'wcag')?.alerts,
+  ).toContain('no-record')
   expect(() => status(records, '2026-02-30')).toThrow()
 })
 it('개방성 완화는 미매핑으로 남기며 판정을 바꾸지 않는다', () => {
@@ -107,7 +107,9 @@ it('오프라인 대장에는 제도 변경과 검토 전 상태가 포함된다
   expect(result.documents.find((d) => d.sourceId === 'digital-inclusion')?.alerts).toContain(
     'scheduled',
   )
-  expect(result.documents.find((d) => d.sourceId === 'kwcag')?.installedEdition).toBeNull()
+  expect(result.documents.find((d) => d.sourceId === 'kwcag')?.installedEdition).toBe(
+    'KS X OT0003:2022',
+  )
 })
 it('승인한 판과 설치 판이 같고 확인 기한 안이면 경고가 없다', () => {
   const records = parse(
@@ -131,3 +133,16 @@ it('조항별 해시로 실제 변경 조항을 좁힌다', () => {
   expect(changes.map((r) => r.clause)).toEqual([font.clause])
   expect(changes[0]!.rules.map((r) => r.ruleId)).toContain('krds/min-font-size')
 })
+it.each([
+  ['kwcag', '6.4.2', 'krds/document-title', 'krds/kwcag-6-4-2'],
+  ['mois-usability', '1-1-1', 'krds/gov-banner', 'krds/quality-1-1-1'],
+])(
+  '%s 변경은 연결된 자동 검사와 수동 검토에 함께 반영한다',
+  (sourceId, clause, automated, manual) => {
+    const next = parse({ ...guide, sourceId, changes: [{ clause }] })
+    const result = diff([], next)
+    expect(result.documents[0]?.changes[0]?.rules.map((r) => r.ruleId)).toEqual(
+      [automated, manual].sort(),
+    )
+  },
+)

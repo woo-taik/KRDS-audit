@@ -4,9 +4,7 @@ import type { RuntimeRule } from '../types.js'
 export const searchOnEveryScreen: RuntimeRule = {
   id: 'krds/search-on-every-screen',
   scope: 'page',
-  check: async ({ page, route, popup, viewport, config }) => {
-    if (popup) return []
-
+  check: async ({ page, route, viewport, config }) => {
     const visible = await page.locator(config.selectors.search).first().isVisible()
     return visible
       ? []

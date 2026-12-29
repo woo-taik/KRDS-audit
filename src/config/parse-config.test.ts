@@ -41,6 +41,7 @@ describe('parseConfig', () => {
       exclude: [],
       css: ['src/app.css'],
       static: { navigateFunctions: ['navigate'], placeholderConstantPattern: /PLACEHOLDER/ },
+      policy: null,
       notApplicable: [],
       baseline: 'krds-baseline.json',
       runtime: null,

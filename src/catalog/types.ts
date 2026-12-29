@@ -7,7 +7,7 @@ export type Engine = 'static' | 'css' | 'runtime' | 'manual'
  */
 export type Level = 'required' | 'recommended' | 'excellent'
 
-export type BasisDoc = 'KRDS' | 'WCAG' | 'KWCAG'
+export type BasisDoc = 'KRDS' | 'WCAG' | 'KWCAG' | 'MOIS' | 'SI'
 
 export type SourceDocument = {
   doc: BasisDoc
@@ -33,8 +33,12 @@ export type Basis = {
 
 export type Scenario = 'search' | 'searchWithConditions'
 export type Rule = {
+  internalSelectorRequired?: boolean
+  excludePopup?: boolean
+  owner?: string
+  phase?: string
   revision: number
-  appliesTo: 'all' | 'non-popup' | 'search' | 'zoom'
+  appliesTo: 'all' | 'non-popup' | 'search' | 'zoom' | 'login' | 'application'
   scenario: Scenario | null
   params: Readonly<Record<string, number>>
   review: string

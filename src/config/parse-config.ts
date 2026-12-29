@@ -1,3 +1,8 @@
+import { isDate } from '../standards/date.js'
+import { resolveScope } from '../catalog/resolve-scope.js'
+import { CATALOG_VERSION } from '../catalog/rules.js'
+import type { Policy, Feature } from './types.js'
+import { compareText } from '../engines/compare.js'
 import { RULES, type RuleId } from '../catalog/rules.js'
 import type {
   ConditionScenario,
@@ -177,7 +182,73 @@ function viewports(value: unknown, path: string): number[] {
   return [...new Set(widths)].sort((a, b) => a - b)
 }
 
-function runtime(value: unknown, path: string): RuntimeConfig | null {
+function policy(value: unknown): Policy | null {
+  if (value === undefined) return null
+  const source = object(value, 'policy', [
+    'catalogVersion',
+    'asOf',
+    'agency',
+    'audience',
+    'style',
+    'features',
+    'gate',
+    'exceptions',
+  ])
+  if (source.catalogVersion !== CATALOG_VERSION)
+    fail('policy.catalogVersion', '설치 판은 ' + CATALOG_VERSION + '이다')
+  const select = <T extends string>(key: string, values: readonly T[]): T => {
+    const v = nonEmpty(source[key], 'policy.' + key)
+    return values.includes(v as T)
+      ? (v as T)
+      : fail('policy.' + key, values.join(' · ') + ' 중 하나여야 한다')
+  }
+  const day = (v: unknown, path: string) =>
+    isDate(v) ? v : fail(path, 'YYYY-MM-DD 형식의 날짜가 필요하다')
+  const features = object(source.features ?? {}, 'policy.features', [
+    'search',
+    'login',
+    'application',
+    'zoom',
+  ])
+  const flag = (key: Feature) => {
+    const v = features[key]
+    if (v == null) return null
+    if (typeof v !== 'boolean') return fail('policy.features.' + key, '불리언이어야 한다')
+    return v
+  }
+  const exceptions: Policy['exceptions'] = []
+  const items = source.exceptions ?? []
+  if (!Array.isArray(items)) return fail('policy.exceptions', '배열이어야 한다')
+  for (const [i, item] of items.entries()) {
+    const path = 'policy.exceptions[' + i + ']'
+    const entry = object(item, path, ['ruleId', 'reason', 'evidenceRef', 'reviewBy'])
+    const id = nonEmpty(entry.ruleId, path + '.ruleId')
+    if (!RULE_IDS.has(id) || exceptions.some((e) => e.ruleId === id))
+      fail(path + '.ruleId', '알 수 없거나 중복된 규칙')
+    exceptions.push({
+      ruleId: id as RuleId,
+      reason: nonEmpty(entry.reason, path + '.reason'),
+      evidenceRef: nonEmpty(entry.evidenceRef, path + '.evidenceRef'),
+      reviewBy: day(entry.reviewBy, path + '.reviewBy'),
+    })
+  }
+  return {
+    catalogVersion: CATALOG_VERSION,
+    asOf: day(source.asOf, 'policy.asOf'),
+    agency: select('agency', ['central', 'local', 'public-institution']),
+    audience: select('audience', ['public', 'internal']),
+    style: select('style', ['standard', 'extended']),
+    gate: select('gate', ['all-new', 'required-new']),
+    features: {
+      search: flag('search'),
+      login: flag('login'),
+      application: flag('application'),
+      zoom: flag('zoom'),
+    },
+    exceptions: exceptions.sort((a, b) => compareText(a.ruleId, b.ruleId)),
+  }
+}
+function runtime(value: unknown, path: string, policy: Policy | null): RuntimeConfig | null {
   if (value == null) return null
 
   const source = object(value, path, [
@@ -208,8 +279,15 @@ function runtime(value: unknown, path: string): RuntimeConfig | null {
     'zoomOut',
     'textSample',
   ])
-  const selector = (key: string) =>
-    nonEmpty(required(selectors, key, selectorsPath), child(selectorsPath, key))
+  const selector = (key: string) => {
+    if (policy && !(key in selectors)) {
+      if (key === 'banner' && policy.audience === 'internal') return ''
+      if (key === 'search' && policy.features.search !== true) return ''
+      if (['zoomIn', 'zoomOut', 'textSample'].includes(key) && policy.features.zoom !== true)
+        return ''
+    }
+    return nonEmpty(required(selectors, key, selectorsPath), child(selectorsPath, key))
+  }
 
   const scenariosPath = child(path, 'scenarios')
   const scenarios =
@@ -310,11 +388,14 @@ export function parseConfig(text: string): KrdsConfig {
     'css',
     'static',
     'notApplicable',
+    'policy',
     'baseline',
     'runtime',
   ])
 
+  const selected = policy(source.policy)
   const config: KrdsConfig = {
+    policy: selected,
     name: nonEmpty(required(source, 'name', ''), 'name'),
     sources: texts(required(source, 'sources', ''), 'sources'),
     exclude: source.exclude == null ? [] : texts(source.exclude, 'exclude'),
@@ -323,19 +404,27 @@ export function parseConfig(text: string): KrdsConfig {
     notApplicable: notApplicable(source.notApplicable, 'notApplicable'),
     baseline:
       source.baseline == null ? 'krds-baseline.json' : nonEmpty(source.baseline, 'baseline'),
-    runtime: runtime(source.runtime, 'runtime'),
+    runtime: runtime(source.runtime, 'runtime', selected),
   }
 
+  if (selected && config.notApplicable.length)
+    fail('notApplicable', '사업 정책에서는 policy.exceptions에 근거를 명시한다')
+  const plan = resolveScope(selected, config.notApplicable)
   if (config.runtime) {
     const paths = config.runtime.routes.map((r) => r.path)
     if (new Set(paths).size !== paths.length) fail('runtime.routes', '경로가 중복된다')
     for (const key of ['search', 'searchWithConditions'] as const) {
-      if (config.runtime.scenarios[key] !== null) continue
+      if (config.runtime.scenarios[key] !== null) {
+        if (selected?.features.search === false)
+          fail('runtime.scenarios.' + key, '검색 미제공 설정과 충돌한다')
+        continue
+      }
 
       const missing = RULES.filter((rule) => rule.scenario === key)
         .map((rule) => rule.id)
-        .filter((id) => !config.notApplicable.includes(id))
+        .filter((id) => plan.get(id)?.status === 'active')
       if (missing.length > 0) {
+        if (selected) fail('runtime.scenarios.' + key, '활성화한 검색 기능의 시나리오가 필요하다')
         fail(`runtime.scenarios.${key}`, `없으면 ${missing.join('·')}를 notApplicable에 적는다`)
       }
     }

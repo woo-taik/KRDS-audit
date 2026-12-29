@@ -59,6 +59,13 @@
     "state": "pending"
   },
   {
+    "sourceId": "mois-usability",
+    "edition": "2025.06.30",
+    "noticeUrl": "https://www.mois.go.kr/frt/bbs/type013/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000006&nttId=118639",
+    "announcedOn": "2025-07-01",
+    "state": "pending"
+  },
+  {
     "sourceId": "wcag",
     "edition": "2.2",
     "noticeUrl": "https://www.w3.org/TR/WCAG22/",

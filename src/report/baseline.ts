@@ -89,7 +89,7 @@ export function snapshotOf({
   const units: BaselineUnit[] = []
   for (const row of trace.rules) {
     const result = rules.find((r) => r.ruleId === row.ruleId)
-    if (!result || !['fail', 'pass'].includes(result.verdict)) continue
+    if (!result || row.engine === 'manual' || row.applicability.status !== 'active') continue
     const group = new Map(row.scopes.map((s) => [s.unit, { ...s, fingerprints: [] as string[] }]))
     for (const f of result.findings) {
       let key: string = f.kind === 'source' ? row.engine : 'scenario'
@@ -162,7 +162,13 @@ export function compareBaseline(
     const key = scopeKey(now)
     const before = old.get(key) ?? null
     old.delete(key)
-    const reason = previous.target === target ? changed(before, now) : 'target'
+    let reason = previous.target === target ? changed(before, now) : 'target'
+    if (
+      trace.rules
+        .find((r) => r.ruleId === now.ruleId)
+        ?.notes.some((n) => n.unit === now.unit && n.kind === 'review')
+    )
+      reason = 'manual'
     if (reason) {
       if (before) skip(before, reason)
       result.needsReview.push({

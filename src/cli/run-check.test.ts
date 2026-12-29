@@ -267,3 +267,36 @@ it('실제 화면을 생략하거나 폭을 바꾸어도 예전 화면의 위반
     await server.close()
   }
 }, 60000)
+it('신규 필수 정책은 권장을 출력하고 검수는 별도로 미실행과 증빙을 검사한다', async () => {
+  const policy = {
+    catalogVersion: '2.0.0',
+    agency: 'central',
+    audience: 'public',
+    style: 'standard',
+    asOf: '2026-12-29',
+    features: { login: true, application: false, zoom: false, search: false },
+    gate: 'required-new',
+  }
+  const root = setup({
+    'krds.config.json': JSON.stringify({ ...JSON.parse(CONFIG), policy }),
+    'src/a.tsx': 'export const A = () => <p>제목</p>',
+    'src/app.css': CLEAN_CSS.split('\n')
+      .filter((l) => !l.includes('prefers-reduced-motion'))
+      .join('\n'),
+  })
+  const result = await runCheck(options(root), 'test')
+  expect(result.exitCode).toBe(0)
+  expect(verdictOf(result, 'krds/global-reduced-motion')).toBe('fail')
+  const checked = await runCheck(options(root, { verifyEvidence: true }), 'test')
+  expect(checked.exitCode).toBe(1)
+  expect(checked.report.trace.verification?.issues).toContainEqual({
+    ruleId: 'krds/gov-banner',
+    reason: '검사 미실행',
+  })
+  writeFileSync(join(root, 'krds-evidence.json'), '[{}]')
+  await expect(runCheck(options(root, { verifyEvidence: true }), 'test')).rejects.toThrow(
+    ConfigError,
+  )
+  writeFileSync(join(root, 'src/a.tsx'), 'export const A=()=> <a href="#">x</a>')
+  expect((await runCheck(options(root), 'test')).exitCode).toBe(1)
+})

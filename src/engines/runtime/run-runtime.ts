@@ -1,5 +1,9 @@
+import { excludesPopup } from '../../catalog/resolve-scope.js'
+import { pageUnit } from '../../report/scope-key.js'
+import { restrictOrigin } from './network.js'
+import type { ReviewNote } from './types.js'
 import type { Browser, BrowserContext, Page } from 'playwright'
-import type { RuleId } from '../../catalog/rules.js'
+import { RULES, type RuleId } from '../../catalog/rules.js'
 import type { RuntimeConfig } from '../../config/types.js'
 import { compareText } from '../compare.js'
 import type { PageFinding } from '../types.js'
@@ -12,6 +16,7 @@ export type RunRuntimeOptions = {
   config: RuntimeConfig
   rules: readonly RuntimeRule[]
   browser: Browser
+  notes?: ReviewNote[]
 }
 
 /**
@@ -51,6 +56,7 @@ async function newContext(
     locale: 'ko-KR',
     timezoneId: 'Asia/Seoul',
     reducedMotion: 'no-preference',
+    serviceWorkers: 'block',
   })
   await context.addInitScript({ content: PAGE_HELPERS })
   return context
@@ -72,7 +78,8 @@ async function openIn(
 ): Promise<Page> {
   const page = await context.newPage()
   if (options.reducedMotion) await page.emulateMedia({ reducedMotion: options.reducedMotion })
-  await page.goto(url, { waitUntil: 'load', timeout })
+  const response = await page.goto(url, { waitUntil: 'load', timeout })
+  if (!response?.ok()) throw new Error('화면 응답 오류 ' + (response?.status() ?? '없음'))
   await settle(page, ready, timeout)
   return page
 }
@@ -91,16 +98,31 @@ export async function runRuntime(options: RunRuntimeOptions): Promise<PageFindin
 
   // 규칙마다 새 컨텍스트다 — Tab 이동·동작 줄이기 흉내 같은 흔적이 다음 규칙의 판정에 번지지 않게.
   for (const rule of options.rules) {
+    const defer =
+      (unit: string) =>
+      (
+        selector: string,
+        detail: string,
+        axeId?: string | null,
+        kind: ReviewNote['kind'] = 'review',
+      ) => {
+        options.notes?.push({ ruleId: rule.id, unit, kind, selector, detail, axeId: axeId ?? null })
+      }
     if (rule.scope === 'page') {
+      const definition = RULES.find((r) => r.id === rule.id)
       for (const route of config.routes) {
+        if (route.popup && definition && excludesPopup(definition)) continue
         for (const viewport of config.viewports) {
           const context = await newContext(browser, viewport, config.height)
           const ready = route.ready ?? config.ready
+          let blocked: (() => Error | null) | null = null
           try {
+            blocked = await restrictOrigin(context, base)
             const page = await openIn(context, `${base}${route.path}`, ready, config.timeout)
             findings.push(
               ...(await rule.check({
                 page,
+                defer: defer(pageUnit(route.path, viewport)),
                 route: route.path,
                 popup: route.popup,
                 viewport,
@@ -108,8 +130,14 @@ export async function runRuntime(options: RunRuntimeOptions): Promise<PageFindin
                 config,
               })),
             )
+            const error = blocked()
+            if (error) throw error
           } catch (error) {
-            throw new RuntimeCheckError(rule.id, `${route.path} @${viewport}px`, error)
+            throw new RuntimeCheckError(
+              rule.id,
+              `${route.path} @${viewport}px`,
+              blocked?.() ?? error,
+            )
           } finally {
             await context.close()
           }
@@ -120,17 +148,22 @@ export async function runRuntime(options: RunRuntimeOptions): Promise<PageFindin
 
     const viewport = config.scenarioViewport
     const context = await newContext(browser, viewport, config.height)
+    let blocked: (() => Error | null) | null = null
     try {
+      blocked = await restrictOrigin(context, base)
       findings.push(
         ...(await rule.check({
+          defer: defer('scenario'),
           open: (path, openOptions) =>
             openIn(context, `${base}${path}`, readyFor(config, path), config.timeout, openOptions),
           viewport,
           config,
         })),
       )
+      const error = blocked()
+      if (error) throw error
     } catch (error) {
-      throw new RuntimeCheckError(rule.id, `시나리오 @${viewport}px`, error)
+      throw new RuntimeCheckError(rule.id, `시나리오 @${viewport}px`, blocked?.() ?? error)
     } finally {
       await context.close()
     }

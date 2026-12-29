@@ -1,0 +1,77 @@
+{
+  "name": "sample-public",
+  "sources": [
+    "*.tsx"
+  ],
+  "css": [
+    "app.css"
+  ],
+  "policy": {
+    "catalogVersion": "2.0.0",
+    "asOf": "2026-12-29",
+    "agency": "central",
+    "audience": "public",
+    "style": "standard",
+    "features": {
+      "search": true,
+      "login": true,
+      "application": true,
+      "zoom": false
+    },
+    "gate": "required-new"
+  },
+  "runtime": {
+    "routes": [
+      {
+        "path": "/"
+      }
+    ],
+    "viewports": [
+      1280
+    ],
+    "selectors": {
+      "banner": "#banner",
+      "search": "#q"
+    },
+    "scenarios": {
+      "search": {
+        "steps": [
+          {
+            "action": "goto",
+            "path": "/"
+          },
+          {
+            "action": "fill",
+            "selector": "#q",
+            "value": "주차"
+          }
+        ],
+        "input": "#q",
+        "query": "주차",
+        "resultCount": "#count"
+      },
+      "searchWithConditions": {
+        "steps": [
+          {
+            "action": "goto",
+            "path": "/"
+          },
+          {
+            "action": "fill",
+            "selector": "#q",
+            "value": "주차"
+          },
+          {
+            "action": "click",
+            "selector": "#apply"
+          }
+        ],
+        "labels": [
+          "주차장"
+        ],
+        "area": "#terms",
+        "reset": "#reset"
+      }
+    }
+  }
+}

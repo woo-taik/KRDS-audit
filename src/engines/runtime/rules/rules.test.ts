@@ -8,7 +8,7 @@ import { TEST_RUNTIME_CONFIG } from '../../../test/runtime-config.js'
 import { serveFixture } from '../../../test/serve-fixture.js'
 import { runRuntime } from '../run-runtime.js'
 import { RUNTIME_RULES } from '../runtime-rules.js'
-import type { RuntimeRule } from '../types.js'
+import type { ReviewNote, RuntimeRule } from '../types.js'
 
 const FIXTURES = fileURLToPath(new URL('../../../../fixtures/runtime/', import.meta.url))
 
@@ -84,3 +84,36 @@ describe.each(RUNTIME_RULES.map((rule) => [rule.id, rule] as const))('%s', (_, r
     expect((await run(rule, 'pass')).actual).toEqual([])
   })
 })
+it('axe 보류와 위반을 함께 수집하고 전용 검사와 중복하지 않는다', async () => {
+  const server = await serveFixture(FIXTURES + 'axe-mixed')
+  try {
+    const notes: ReviewNote[] = []
+    const rules = RUNTIME_RULES.filter((r) =>
+      [
+        'krds/image-alternative',
+        'krds/input-name',
+        'krds/document-language',
+        'krds/document-title',
+        'krds/contrast',
+        'krds/axe-aria',
+      ].includes(r.id),
+    )
+    const findings = await runRuntime({
+      baseUrl: server.baseUrl,
+      config: TEST_RUNTIME_CONFIG,
+      browser,
+      rules,
+      notes,
+    })
+    for (const id of ['image-alt', 'label', 'html-has-lang', 'document-title', 'color-contrast']) {
+      const selected = findings.filter((f) => f.axeId === id)
+      expect(selected, id).toHaveLength(1)
+      expect(selected[0]?.ruleId).not.toBe('krds/axe-aria')
+    }
+    expect(notes).toContainEqual(
+      expect.objectContaining({ selector: '#gradient', kind: 'review', axeId: 'color-contrast' }),
+    )
+  } finally {
+    await server.close()
+  }
+}, 60000)

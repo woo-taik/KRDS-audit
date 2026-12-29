@@ -198,3 +198,48 @@ describe('규칙 수명과 비교 범위', () => {
     }
   })
 })
+it('동일 화면의 위반과 보류가 공존할 때 이전 위반을 해소로 세지 않는다', () => {
+  const ruleId = 'krds/contrast'
+  const rules = [rule(ruleId, 'runtime')]
+  const unit = '["/",360]'
+  const first = input({
+    ranEngines: new Set(['runtime']),
+    scopes: [{ ruleId, unit, scopeHash: 's', engineVersion: 'e', revision: 1 }],
+    findings: [
+      {
+        kind: 'page',
+        route: '/',
+        ruleId,
+        viewport: 360,
+        selector: '#old',
+        snippet: 'color-contrast',
+      },
+    ],
+  })
+  const baseline = snapshotOf(buildReport(rules, first))
+  const result = buildReport(rules, {
+    ...first,
+    baseline,
+    notes: [
+      { ruleId, unit, selector: '#bg', kind: 'review', axeId: 'color-contrast', detail: '배경' },
+    ],
+    findings: [
+      {
+        kind: 'page',
+        route: '/',
+        ruleId,
+        viewport: 360,
+        selector: '#new',
+        snippet: 'color-contrast',
+      },
+    ],
+  })
+  expect(result.rules[0]).toMatchObject({ verdict: 'fail', findings: [{ isNew: null }] })
+  expect(result.trace.rules[0]).toMatchObject({ attempted: 1, completed: 0 })
+  expect(result.baseline).toMatchObject({
+    added: [],
+    resolved: [],
+    needsReview: [{ reason: 'manual' }],
+  })
+  expect(result.baseline?.uncompared).toHaveLength(1)
+})
