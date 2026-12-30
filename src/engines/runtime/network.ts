@@ -1,5 +1,21 @@
 import type { BrowserContext } from 'playwright'
 
+function navigationHint(base: string, initial: string, destination: string) {
+  const root = new URL(base.replace(/\/+$/, '') + '/')
+  const target = new URL(destination)
+  // 앱 진입점만 안내하고 로그인 쿼리나 세션 값은 출력하지 않는다.
+  if (
+    initial === root.href &&
+    target.origin === root.origin &&
+    !target.search &&
+    !target.hash &&
+    /^\/(?:[A-Za-z0-9_-]+\/)+$/.test(target.pathname)
+  ) {
+    return `앱 시작 경로가 ${target.pathname}로 이동함 — 하위 경로에 배포된 앱이면 --url ${target.origin}${target.pathname.slice(0, -1)} 사용`
+  }
+  return '리다이렉트가 없는 최종 화면 경로 필요'
+}
+
 // 리다이렉트는 다음 요청 전에 목적지를 검사한다.
 export async function restrictOrigin(context: BrowserContext, base: string) {
   const origin = new URL(base).origin
@@ -32,7 +48,7 @@ export async function restrictOrigin(context: BrowserContext, base: string) {
         const location = response.headers().location
         if (![301, 302, 303, 307, 308].includes(response.status()) || !location) {
           if (address !== url && route.request().isNavigationRequest()) {
-            blocked.add('리다이렉트가 없는 최종 화면 경로 필요')
+            blocked.add(navigationHint(base, url, address))
             await route.abort('blockedbyclient')
             return
           }

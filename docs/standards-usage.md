@@ -40,7 +40,7 @@ pnpm exec node dist/cli/bin.js check ./frontend --format 'md,json,sarif'
 pnpm exec node dist/cli/bin.js check ./frontend --url http://127.0.0.1:5173 --format 'md,json,sarif' --update-baseline
 ```
 
-1. 대상의 `krds.config.json`을 읽는다. 화면을 검사할 때는 해당 앱 주소를 명시한다. 파일을 찾지 못한 정적 검사와 빈 CSS 목록은 검사 안 함이다. 화면이 설정된 경우 해당 규칙이 모두 제외되지 않았다면 기준선 생성에 `--url`이 필요하다.
+1. 대상의 `krds.config.json`을 읽는다. 화면을 검사할 때는 앱의 기본 경로까지 지정한다. 서버가 `/`에서 `/portal/`로 이동하고 모든 화면이 그 아래에 있으면 `--url http://localhost:5173/portal`을 사용한다. 설정의 `/search`는 `/portal/search`로 열리므로 설정에 접두사를 중복해서 적지 않는다. 파일을 찾지 못한 정적 검사와 빈 CSS 목록은 검사 안 함이다. 화면이 설정된 경우 해당 규칙이 모두 제외되지 않았다면 기준선 생성에 `--url`이 필요하다.
 2. v1은 기존 식별자와 새 식별자를 구분한다. 사라진 ID는 과거 범위를 확인할 수 없어 미비교로 유지한다. v2는 같은 대상·규칙·판정 개정번호·엔진 판·범위일 때만 해소를 집계한다. 보통 화면은 경로와 폭별, 시나리오는 설정 단위로 비교한다.
 3. 보고서의 `trace`에 카탈로그 판·해시와 검사 범위를 기록한다. `baseline.skipped`는 비교하지 못한 이전 범위, `uncompared`는 그 식별자, `needsReview`는 재검토할 현재 범위다. 비교 불가 위반은 `isNew: null`로 남는다. SARIF의 실행 정보는 `runs[0].properties`에 있다.
 4. 기본 정책에서 기준선이 없으면 전체 위반, 있으면 새 위반이나 재검토 범위에 남은 위반이 있을 때 검사 종료 코드가 1이다. 수동 검토와 미실행은 별도로 확인한다. 기준선 생성 성공은 0이다.

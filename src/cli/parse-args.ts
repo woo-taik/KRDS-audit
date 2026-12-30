@@ -8,7 +8,7 @@ export class CliUsageError extends Error {}
 export const USAGE = `krds-audit check <대상 폴더> [--url <주소>] [--format md,json,sarif] [--out <폴더>] [--update-baseline]
 krds-audit verify-evidence <대상 폴더> [--url <주소>] [--format md,json,sarif] [--out <폴더>]
 
-  --url              떠 있는 대상 앱. 없으면 화면 규칙은 검사 안 함이다.
+  --url              앱의 기본 경로까지 포함한 주소(예: http://localhost:5173/portal). 생략하면 화면 검사를 건너뛴다.
   --format           보고서 형식, 쉼표로 여럿. 기본 md.
   --out              보고서 폴더. 기본 <대상 폴더>/reports/krds.
   --update-baseline  기준선 v2를 만든다. 기존 파일이 있으면 .candidate에 쓴다.
