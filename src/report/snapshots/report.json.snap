@@ -94,7 +94,7 @@
     "policy": null,
     "verification": null,
     "catalog": {
-      "version": "2.0.0",
+      "version": "2.1.1",
       "hash": "ea3b4636f68c733a36a80a5db76722a657199eee0a8b935d110160c4c81443dd",
       "documents": [
         {

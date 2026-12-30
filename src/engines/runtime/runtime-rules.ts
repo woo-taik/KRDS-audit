@@ -1,3 +1,8 @@
+import { fieldRelations } from './rules/field-relations.js'
+import { keyboardModal } from './rules/keyboard-modal.js'
+import { contrastControls } from './rules/contrast-controls.js'
+import { textReflow } from './rules/text-reflow.js'
+import { structureStatus } from './rules/structure-status.js'
 import { axeRule } from './axe.js'
 import { axeAria } from './rules/axe-aria.js'
 import { contrast } from './rules/contrast.js'
@@ -32,4 +37,9 @@ export const RUNTIME_RULES: readonly RuntimeRule[] = [
   axeRule('krds/document-title'),
   axeRule('krds/document-language'),
   axeRule('krds/input-name'),
+  fieldRelations,
+  keyboardModal,
+  contrastControls,
+  textReflow,
+  structureStatus,
 ]

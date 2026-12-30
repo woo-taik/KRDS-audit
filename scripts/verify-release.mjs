@@ -159,6 +159,25 @@ async function smoke() {
     assert(report('md').includes('KRDS 검사 결과'))
     await run([])
     assert.deepEqual(files(), previous)
+    const saved = join(temp, 'previous.json')
+    writeFileSync(saved, previous[1])
+    const analyze = (args) =>
+      command(
+        process.execPath,
+        [pkg.bin['krds-audit'], ...args, '--format', 'md,json', '--out', temp],
+        folder,
+      )
+    analyze(['routes', demo])
+    assert.equal(JSON.parse(read(join(temp, 'krds-routes.json'))).ready, true)
+    analyze([
+      'compare',
+      saved,
+      join(demo, 'reports/krds/krds-report.json'),
+      '--gate',
+      'required-new',
+    ])
+    const diff = JSON.parse(read(join(temp, 'krds-compare.json')))
+    assert.deepEqual([diff.added, diff.resolved, diff.uncompared], [[], [], []])
   } finally {
     server.close()
   }
@@ -170,6 +189,7 @@ function publishLocal() {
     'standards.json',
     'dist/catalog/manifest.json',
     'docs/standards-usage.md',
+    'docs/runtime-review.md',
   ])
     copyFileSync(file, join(bundle, file.split('/').at(-1)))
   const lines = readdirSync(bundle)

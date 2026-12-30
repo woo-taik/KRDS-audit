@@ -1,7 +1,7 @@
 import * as B from './basis.js'
 import type { Rule } from './types.js'
 
-export const CATALOG_VERSION = '2.0.0'
+export const CATALOG_VERSION = '2.1.1'
 export const MIN_FONT_PX = 13
 export const MIN_TARGET_PX = 24
 export const ZOOM_STEPS = 5
@@ -336,7 +336,7 @@ export const RULES = [
   },
   {
     id: 'krds/search-on-every-screen',
-    revision: 2,
+    revision: 3,
     appliesTo: 'search',
     excludePopup: true,
     scenario: null,
@@ -347,7 +347,8 @@ export const RULES = [
     engine: 'runtime',
     level: 'required',
     basis: [B.KRDS_SEARCH, B.quality('4-2-1')],
-    detect: '설정의 검색 진입 셀렉터(검색 입력 또는 검색 버튼)가 보이지 않는 경로가 있다',
+    detect:
+      '보이고 활성화된 검색 진입 후보가 없다. searchReady 지정 시 첫 유효 후보 실행 후 목적 화면이 확인되지 않으면 보류한다',
     fix: '헤더 우측에 검색 버튼이나 입력을 둔다',
   },
   {
@@ -545,6 +546,82 @@ export const RULES = [
     detect: 'axe ' + AXE_GROUPS['krds/input-name'].join(', '),
     fix: '입력 목적을 나타내는 레이블을 연결한다',
     review: '복합 필드의 레이블과 설명을 눈과 낭독기로 각각 확인한다',
+    evidence: null,
+  },
+  {
+    id: 'krds/field-relations',
+    revision: 2,
+    engine: 'runtime',
+    level: 'required',
+    appliesTo: 'all',
+    scenario: null,
+    params: {},
+    basis: [B.ks('7.3.2'), B.ks('7.3.1'), B.WCAG_LABELS],
+    title: '입력 레이블·오류 설명 연결',
+    detect: '보이는 입력의 aria-labelledby·활성 오류 메시지가 없는 ID를 가리킨다',
+    fix: '레이블과 오류 메시지를 실제 요소에 연결한다',
+    review: '보이는 이름과 정적 visible-label 결과를 대조한다',
+    evidence: null,
+  },
+  {
+    id: 'krds/keyboard-modal',
+    revision: 2,
+    engine: 'runtime',
+    level: 'required',
+    appliesTo: 'all',
+    scenario: null,
+    params: {},
+    basis: [B.ks('6.1.1'), B.ks('6.1.2'), B.WCAG_FOCUS_VISIBLE],
+    title: '키보드와 모달 초점 경로',
+    detect: '모달을 연 뒤 내부 초점이 Tab으로 배경에 이탈한다',
+    fix: '모달 내부에서 초점을 순환하고 닫으면 실행 요소로 돌린다',
+    review: '초점 표시와 모든 과업의 키보드 실행을 확인한다',
+    evidence: null,
+  },
+  {
+    id: 'krds/contrast-controls',
+    revision: 1,
+    engine: 'runtime',
+    level: 'recommended',
+    appliesTo: 'all',
+    scenario: null,
+    params: {},
+    basis: [B.KRDS_INCLUSION, B.WCAG_NON_TEXT_CONTRAST],
+    title: '강제 색상에서 제어 요소 유지',
+    detect: '강제 색상에서 기존 조작 요소가 숨겨지면 대체 수단을 검토한다',
+    fix: '시스템 색상과 경계선으로 조작 요소를 구별한다',
+    review: '대체 버튼과 구별 가능 여부를 확인한다',
+    evidence: null,
+  },
+  {
+    id: 'krds/text-reflow',
+    revision: 2,
+    engine: 'runtime',
+    level: 'recommended',
+    appliesTo: 'all',
+    scenario: null,
+    params: {},
+    basis: [B.WCAG_RESIZE_TEXT],
+    title: '글자 두 배 확대와 좁은 화면',
+    detect:
+      '루트 글자 크기를 두 배로 설정한 뒤 새로 잘리는 텍스트 또는 문서 가로 넘침이 있는지 확인한다',
+    fix: '내용을 줄바꿈하고 고정 높이를 조정한다',
+    review: '가로 스크롤 예외와 잘림·겹침을 직접 확인한다',
+    evidence: null,
+  },
+  {
+    id: 'krds/structure-status',
+    revision: 1,
+    engine: 'runtime',
+    level: 'required',
+    appliesTo: 'all',
+    scenario: null,
+    params: {},
+    basis: [B.ks('8.1.1'), B.ks('8.2.1'), B.WCAG_NAME_ROLE],
+    title: '제목·랜드마크·상태 알림',
+    detect: 'aria-live 값이 off·polite·assertive가 아니거나 ARIA 제목 수준이 양의 정수가 아니다',
+    fix: '알림 속성과 제목 수준을 올바르게 지정한다',
+    review: '제목 계층과 영역 구분, 실제 알림 전달을 확인한다',
     evidence: null,
   },
   // ── 수동: 도구가 판정하지 않는다 ───────────────────────────────────

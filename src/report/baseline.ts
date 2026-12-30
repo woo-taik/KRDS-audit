@@ -130,6 +130,7 @@ export function compareBaseline(
   target: string,
   trace: ReportTrace,
   rules: RuleVerdict[],
+  previousReviews: ReadonlySet<string> = new Set(),
 ): BaselineComparison {
   if (previous.version === 1) {
     const current = rules.flatMap((r) => r.findings.map((f) => f.fingerprint))
@@ -164,6 +165,7 @@ export function compareBaseline(
     old.delete(key)
     let reason = previous.target === target ? changed(before, now) : 'target'
     if (
+      previousReviews.has(key) ||
       trace.rules
         .find((r) => r.ruleId === now.ruleId)
         ?.notes.some((n) => n.unit === now.unit && n.kind === 'review')

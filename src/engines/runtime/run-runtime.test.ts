@@ -1,3 +1,5 @@
+import { RUNTIME_RULES } from './runtime-rules.js'
+import type { ReviewNote } from './types.js'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -301,3 +303,62 @@ it('팝업 제외 규칙은 해당 경로를 열지 않는다', async () => {
     expect(seen).toEqual(['/', '/'])
   }
 })
+it('숨겨진 첫 후보, 비활성 후보를 건너뛰고 검색 동작과 보류를 구별한다', async () => {
+  writeFileSync(
+    join(dir, 'entry.html'),
+    '<button hidden class="entry">숨김</button><button disabled>불가</button><button class="entry" onclick="document.querySelector(\'input\').hidden=false">열기</button><input hidden>',
+  )
+  const check = async (searchReady: string) => {
+    const notes: ReviewNote[] = []
+    const config = {
+      ...TEST_RUNTIME_CONFIG,
+      timeout: 1500,
+      routes: [{ path: '/entry', ready: null, popup: false }],
+      selectors: {
+        ...TEST_RUNTIME_CONFIG.selectors,
+        search: ['[disabled]', '.entry'],
+        searchReady,
+      },
+    }
+    const findings = await runRuntime({
+      browser,
+      baseUrl: server.baseUrl,
+      config,
+      rules: RUNTIME_RULES.filter((r) => r.id === 'krds/search-on-every-screen'),
+      notes,
+    })
+    expect(findings).toEqual([])
+    return notes
+  }
+  expect(await check('input')).toEqual([])
+  expect(await check('#absent')).toMatchObject([{ kind: 'review' }])
+}, 30000)
+
+it('모달 실행과 복귀, 레이블·오류·제목·알림 보류를 실제 화면에서 구별한다', async () => {
+  writeFileSync(
+    join(dir, 'extra.html'),
+    `<main><h3>제목</h3><div role="status" aria-live="off">메시지</div>
+ <button id="open" onclick="document.querySelector('dialog').showModal()">열기</button>
+ <dialog><button onkeydown="if(event.key==='Tab')event.preventDefault()">안내</button></dialog>
+ <input id="unlabeled" aria-label="제목" aria-invalid="true"><p style="width:3000px">내용</p></main>`,
+  )
+  const notes: ReviewNote[] = []
+  const config = {
+    ...TEST_RUNTIME_CONFIG,
+    routes: [{ path: '/extra', ready: null, popup: false }],
+    selectors: { ...TEST_RUNTIME_CONFIG.selectors, modalTrigger: '#open' },
+  }
+  const rules = RUNTIME_RULES.filter((r) =>
+    [
+      'krds/keyboard-modal',
+      'krds/field-relations',
+      'krds/structure-status',
+      'krds/text-reflow',
+    ].includes(r.id),
+  )
+  expect(await runRuntime({ browser, baseUrl: server.baseUrl, config, rules, notes })).toEqual([])
+  expect(notes.map((n) => n.detail).join(' ')).toMatch(/레이블.*오류/)
+  expect(notes.map((n) => n.detail).join(' ')).toMatch(/제목.*상태/)
+  expect(notes.some((n) => n.detail.includes('가로 스크롤'))).toBe(true)
+  expect(notes.some((n) => n.ruleId === 'krds/keyboard-modal')).toBe(false)
+}, 30000)

@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.1",
   "rules": {
     "krds/axe-aria": {
       "revision": 2,
@@ -9,6 +9,10 @@
       "revision": 2,
       "hash": "341afc90903ec7208da1b28e5bd6a8582dee59af2333c1a47cd8fb132dab04f3"
     },
+    "krds/contrast-controls": {
+      "revision": 1,
+      "hash": "86c712952c46024d2304a6a61e6a367e65c4cadb1aaf92f6eb384a4fa5af3155"
+    },
     "krds/document-language": {
       "revision": 1,
       "hash": "e08de54a9e8bbd6121c9fbd8a132c0fa308a4631d8c976d3cb775705a821436d"
@@ -16,6 +20,10 @@
     "krds/document-title": {
       "revision": 1,
       "hash": "2bb05f154386177bdec83920e1cdd9f8be76a755cd73e690cd650fccf0832596"
+    },
+    "krds/field-relations": {
+      "revision": 2,
+      "hash": "b0d3d146d61c9145c5b5a5b8e822aa2aa01fa799345785851ff8d2e944e3698e"
     },
     "krds/focus-visible": {
       "revision": 2,
@@ -44,6 +52,10 @@
     "krds/input-name": {
       "revision": 1,
       "hash": "09f24268dc888d4a8ddae3a8ea1ecf821e19a41e4e36b71615a20c3342e86212"
+    },
+    "krds/keyboard-modal": {
+      "revision": 2,
+      "hash": "2196432e9b85e1b47b6b334160f9229e6bd364b22a78e36cff5429ab9d841b08"
     },
     "krds/kwcag-5-1-1": {
       "revision": 1,
@@ -398,8 +410,8 @@
       "hash": "1e4e3d71c06f8e9c5bd021264614f9944b76cbc6bce8da3f905c820bdcdbde9e"
     },
     "krds/search-on-every-screen": {
-      "revision": 2,
-      "hash": "59fbe2794cdb51647e824449b63293167c6a28cdc4cbff6746216e573871c9fd"
+      "revision": 3,
+      "hash": "17ee0b013f1c84e94c3689f53eca3a23a01ea5c3cb615ef24eeb22c9f7ca9176"
     },
     "krds/search-reset-conditions": {
       "revision": 1,
@@ -437,9 +449,17 @@
       "revision": 2,
       "hash": "020435385a549dd7c9b78b205c9e416acd1db3fbb04819b316f802cdd9d6b6aa"
     },
+    "krds/structure-status": {
+      "revision": 1,
+      "hash": "5d6ebcbeaf177d6cdd4f83db3e4b768fa19b0216bd18c806dfcdc53637efe1b2"
+    },
     "krds/target-size": {
       "revision": 2,
       "hash": "191a68b03eeb7c12df44a762e5dcba1c4eb957f0068d42eb7e680626e98ada3f"
+    },
+    "krds/text-reflow": {
+      "revision": 2,
+      "hash": "65d6f1ac27511a3148ea21da53446ac49fb3266659448229b1fe67e02e48ef0f"
     },
     "krds/theme-font-relative": {
       "revision": 1,

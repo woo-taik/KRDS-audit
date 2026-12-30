@@ -15,8 +15,13 @@ export type CheckOptions = {
   verifyEvidence?: boolean
 }
 
+type AnalysisOutput = { outDir: string; formats: ('md' | 'json')[] }
 export type CliCommand =
-  { kind: 'check'; options: CheckOptions } | { kind: 'help' } | { kind: 'version' }
+  | ({ kind: 'compare'; previous: string; current: string; gate: string } & AnalysisOutput)
+  | ({ kind: 'routes'; target: string; plan: string | null; asOf: string | null } & AnalysisOutput)
+  | { kind: 'check'; options: CheckOptions }
+  | { kind: 'help' }
+  | { kind: 'version' }
 
 /** 쓸 파일 하나. 경로는 절대 경로다. */
 export type OutputFile = {

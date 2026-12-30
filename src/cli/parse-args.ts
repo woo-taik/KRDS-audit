@@ -8,6 +8,9 @@ export class CliUsageError extends Error {}
 export const USAGE = `krds-audit check <대상 폴더> [--url <주소>] [--format md,json,sarif] [--out <폴더>] [--update-baseline]
 krds-audit verify-evidence <대상 폴더> [--url <주소>] [--format md,json,sarif] [--out <폴더>]
 
+krds-audit routes <대상 폴더> [--plan <경로.json>] [--as-of YYYY-MM-DD] [--format md,json] [--out <폴더>]
+krds-audit compare <이전.json> <현재.json> [--gate required-new|all-new] [--format md,json] [--out <폴더>]
+
   --url              앱의 기본 경로까지 포함한 주소(예: http://localhost:5173/portal). 생략하면 화면 검사를 건너뛴다.
   --format           보고서 형식, 쉼표로 여럿. 기본 md.
   --out              보고서 폴더. 기본 <대상 폴더>/reports/krds.
@@ -59,6 +62,9 @@ export function parseArgs(argv: readonly string[], cwd: string): CliCommand {
       allowPositionals: true,
       strict: true,
       options: {
+        gate: { type: 'string' },
+        plan: { type: 'string' },
+        'as-of': { type: 'string' },
         url: { type: 'string' },
         format: { type: 'string' },
         out: { type: 'string' },
@@ -77,6 +83,44 @@ export function parseArgs(argv: readonly string[], cwd: string): CliCommand {
   if (positionals.length === 0) return { kind: 'help' }
 
   const [command, ...targets] = positionals
+  if (command === 'compare' || command === 'routes') {
+    if ('url' in values || values['update-baseline']) throw new CliUsageError('검사 전용 옵션')
+    const selected = formats(values.format)
+    if (selected.includes('sarif')) throw new CliUsageError('md 또는 json만 지원한다')
+    const output = {
+      formats: selected.filter((f) => f !== 'sarif'),
+      outDir: resolve(cwd, values.out ?? 'reports/krds'),
+    }
+    if (command === 'compare') {
+      const gate = values.gate ?? 'none'
+      if (
+        targets.length !== 2 ||
+        !targets.every((t) => t.trim()) ||
+        'plan' in values ||
+        'as-of' in values ||
+        !['none', 'required-new', 'all-new'].includes(gate)
+      )
+        throw new CliUsageError('두 보고서와 올바른 gate가 필요하다')
+      return {
+        kind: command,
+        ...output,
+        previous: resolve(cwd, targets[0]!),
+        current: resolve(cwd, targets[1]!),
+        gate,
+      }
+    }
+    if (targets.length !== 1 || !targets[0]?.trim() || 'gate' in values)
+      throw new CliUsageError('대상 폴더가 필요하다')
+    return {
+      kind: command,
+      ...output,
+      target: resolve(cwd, targets[0]),
+      plan: values.plan == null ? null : resolve(cwd, values.plan),
+      asOf: values['as-of'] ?? null,
+    }
+  }
+  if ('gate' in values || 'plan' in values || 'as-of' in values)
+    throw new CliUsageError('분석 전용 옵션')
   if (command !== 'check' && command !== 'verify-evidence')
     throw new CliUsageError(`모르는 명령이다: '${command}'`)
   if (targets.length !== 1) throw new CliUsageError('대상 폴더를 하나 적는다')

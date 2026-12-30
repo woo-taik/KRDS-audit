@@ -60,7 +60,9 @@ export type RuntimeConfig = {
   /** 이 설정의 셀렉터는 모두 Playwright 셀렉터다 — CSS 외에 `text=…`도 된다. */
   selectors: {
     banner: string
-    search: string
+    search: string | string[]
+    searchReady?: string
+    modalTrigger?: string
     zoomIn: string
     zoomOut: string
     /** 글자 크기 조절 전후로 잴 표본 글자. */

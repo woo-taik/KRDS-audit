@@ -269,7 +269,7 @@ it('실제 화면을 생략하거나 폭을 바꾸어도 예전 화면의 위반
 }, 60000)
 it('신규 필수 정책은 권장을 출력하고 검수는 별도로 미실행과 증빙을 검사한다', async () => {
   const policy = {
-    catalogVersion: '2.0.0',
+    catalogVersion: '2.1.1',
     agency: 'central',
     audience: 'public',
     style: 'standard',

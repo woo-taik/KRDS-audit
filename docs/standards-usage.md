@@ -1,6 +1,6 @@
-# krds-audit 0.5.0 운영 방법
+# krds-audit 0.6.0 운영 방법
 
-카탈로그 2.0.0 · 보고서 스키마 3 · 기준선 v1 읽기, v2 읽기·생성
+카탈로그 2.1.1 · 보고서 스키마 3 · 기준선 v1 읽기, v2 읽기·생성
 
 ## 개정 확인
 
@@ -87,7 +87,7 @@ pnpm exec node dist/cli/bin.js check ./frontend --url http://127.0.0.1:5173 --fo
 ```json
 {
   "policy": {
-    "catalogVersion": "2.0.0",
+    "catalogVersion": "2.1.1",
     "asOf": "2026-12-29",
     "agency": "public-institution",
     "audience": "internal",
@@ -142,7 +142,7 @@ pnpm exec node dist/cli/bin.js verify-evidence ./frontend --url http://127.0.0.1
 
 ## 조항별 검수표와 측정 한계
 
-총 115개 규칙 중 30개는 자동 검사이고 85개는 수동 검토다. [KWCAG 표준 열람본](https://www.webwatch.or.kr/static/homepage/attach/sa/korea_contents_law2.2.pdf)의 33개 조항에 수동 절차와 증빙을 연결했다. 1차 자동 검사는 이미지 대체 이름·본문 건너뛰기·문서 제목·기본 언어·입력 이름의 일부를 확인한다. 종전 `krds/axe-aria`에서 개별 axe 검사를 분리했다. `trace.rules[].notes`에서 보류와 대상 없음을 구분한다. 보류와 위반은 함께 남을 수 있다. 초점 표시와 실제 동작 감소는 사람이 확인한다.
+총 120개 규칙 중 35개는 자동 검사이고 85개는 수동 검토다. [KWCAG 표준 열람본](https://www.webwatch.or.kr/static/homepage/attach/sa/korea_contents_law2.2.pdf)의 33개 조항에 수동 절차와 증빙을 연결했다. 1차 자동 검사는 이미지 대체 이름·본문 건너뛰기·문서 제목·기본 언어·입력 이름의 일부를 확인한다. 종전 `krds/axe-aria`에서 개별 axe 검사를 분리했다. `trace.rules[].notes`에서 보류와 대상 없음을 구분한다. 보류와 위반은 함께 남을 수 있다. 초점 표시와 실제 동작 감소는 사람이 확인한다. 새 화면 규칙은 입력 연결, 모달과 키보드, 강제 색상, 글자 확대, 문서 구조와 상태 알림을 검사한다.
 
 행정안전부 [품질관리 가이드 공지](https://www.mois.go.kr/frt/bbs/type013/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000006&nttId=118639)와 같은 제목·기준일의 [공개 열람본 90~92쪽](https://www.websoul.co.kr/images/consulting/integrated-quality/%EC%A0%84%EC%9E%90%EC%A0%95%EB%B6%80%20%EC%9B%B9%EC%82%AC%EC%9D%B4%ED%8A%B8%20%ED%92%88%EC%A7%88%EA%B4%80%EB%A6%AC%20%EA%B0%80%EC%9D%B4%EB%93%9C%2820250630%EA%B8%B0%EC%A4%80%29.pdf#page=90)을 토대로 편의성 항목 43개의 번호와 내용을 대조했다. 공식 첨부와 열람본의 파일 동일성은 확인 전이다. 조항별 검수표에서 조건, 부분 자동 대응과 자동 미구현, 담당, 추가 확인 사항을 본다. 공공 SI의 발주·설계·통합시험·검수·운영 기록은 사업별 계약과 적용 판에 따라 검토한다. 개발 단계는 자동 검사 결과를 참조한다. 이 보고서는 인증 또는 법적 적합성 판단을 제공하지 않는다.
 
@@ -150,7 +150,7 @@ pnpm exec node dist/cli/bin.js verify-evidence ./frontend --url http://127.0.0.1
 
 ## 폐쇄망 검증
 
-`pnpm verify:release`로 패키지 파일 목록과 명세를 대조하고 임시 폴더에서 운영 의존성만 오프라인 설치한다. 합성 앱으로 CLI를 반복 실행해 기준선과 세 보고서를 비교한다. 성공하면 `reports/release/0.5.0/`에 tgz, lockfile, 명세, 대장, 이력과 변경 예제, 마지막 기록일 기준 검토 목록(`review-at-record.json`), 운영 문서, `SHA256SUMS`를 생성한다. 기존과 같은 버전은 산출물이 갱신된다.
+`pnpm verify:release`로 패키지 파일 목록과 명세를 대조하고 임시 폴더에서 운영 의존성만 오프라인 설치한다. 합성 앱으로 CLI를 반복 실행해 기준선과 세 보고서를 비교한다. 성공하면 `reports/release/0.6.0/`에 tgz, lockfile, 명세, 대장, 이력과 변경 예제, 마지막 기록일 기준 검토 목록(`review-at-record.json`), 운영 문서, `SHA256SUMS`를 생성한다. 기존과 같은 버전은 산출물이 갱신된다.
 
 GitHub Actions의 Verify release 작업은 `v*` 태그 또는 수동 실행 시 동작한다. 기준 검토가 완료돼야 배포 파일을 업로드한다. 현재 대장의 승인 대기 상태에서는 이 단계가 차단된다. 패키지 레지스트리 게시 단계는 없다.
 
@@ -160,7 +160,7 @@ GitHub Actions의 Verify release 작업은 `v*` 태그 또는 수동 실행 시 
 
 ```powershell
 New-Item -ItemType Directory -Path ./verify
-tar -xf ./krds-audit-0.5.0.tgz -C ./verify
+tar -xf ./krds-audit-0.6.0.tgz -C ./verify
 Copy-Item -LiteralPath ./pnpm-lock.yaml -Destination ./verify/package
 Set-Location ./verify/package
 pnpm install --offline --prod --frozen-lockfile --ignore-scripts

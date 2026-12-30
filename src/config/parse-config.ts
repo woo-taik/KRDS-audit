@@ -278,6 +278,8 @@ function runtime(value: unknown, path: string, policy: Policy | null): RuntimeCo
     'zoomIn',
     'zoomOut',
     'textSample',
+    'searchReady',
+    'modalTrigger',
   ])
   const selector = (key: string) => {
     if (policy && !(key in selectors)) {
@@ -289,6 +291,11 @@ function runtime(value: unknown, path: string, policy: Policy | null): RuntimeCo
     return nonEmpty(required(selectors, key, selectorsPath), child(selectorsPath, key))
   }
 
+  const search = Array.isArray(selectors.search)
+    ? texts(selectors.search, child(selectorsPath, 'search'))
+    : selector('search')
+  if (Array.isArray(search) && !search.length)
+    fail(child(selectorsPath, 'search'), '검색 후보가 비었다')
   const scenariosPath = child(path, 'scenarios')
   const scenarios =
     source.scenarios == null
@@ -309,7 +316,9 @@ function runtime(value: unknown, path: string, policy: Policy | null): RuntimeCo
       source.timeout == null ? 30_000 : positiveInteger(source.timeout, child(path, 'timeout')),
     selectors: {
       banner: selector('banner'),
-      search: selector('search'),
+      search,
+      ...('searchReady' in selectors ? { searchReady: selector('searchReady') } : {}),
+      ...('modalTrigger' in selectors ? { modalTrigger: selector('modalTrigger') } : {}),
       zoomIn: selector('zoomIn'),
       zoomOut: selector('zoomOut'),
       textSample: selector('textSample'),

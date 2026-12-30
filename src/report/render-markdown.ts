@@ -155,6 +155,20 @@ export function renderMarkdown(rules: readonly Rule[], report: Report): string {
     )
   }
   lines.push('')
+  const fields = report.rules.filter((r) =>
+    ['krds/visible-label', 'krds/field-relations', 'krds/input-name'].includes(r.ruleId),
+  )
+  if (fields.length === 3 && fields.some((f) => f.verdict === 'fail' || f.verdict === 'manual')) {
+    lines.push(
+      '## 입력 레이블 교차 확인',
+      '',
+      '정적 코드, 렌더링된 연결 대상, 접근 가능한 이름을 함께 확인한다. 소스와 화면 요소의 일치 여부는 별도 확인한다.',
+      '',
+    )
+    for (const field of fields)
+      lines.push('- ' + field.ruleId + ' · ' + field.verdict + ' · ' + field.findings.length + '건')
+    lines.push('')
+  }
   const notes = rows.flatMap((r) => r.notes)
   if (notes.length) {
     lines.push('## 측정 보류와 대상 없음', '')

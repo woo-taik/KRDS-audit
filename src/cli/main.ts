@@ -1,3 +1,6 @@
+import { join } from 'node:path'
+import { comparisonReport } from '../report/compare-reports.js'
+import { routeReport } from './routes.js'
 import { ConfigError } from '../config/parse-config.js'
 import { RuntimeCheckError } from '../engines/runtime/run-runtime.js'
 import type { Report } from '../report/types.js'
@@ -44,6 +47,33 @@ export async function main(argv: readonly string[], cwd: string, io: CliIo): Pro
     return 0
   }
 
+  if (command.kind === 'compare' || command.kind === 'routes') {
+    try {
+      const result =
+        command.kind === 'compare'
+          ? await comparisonReport(command.previous, command.current, command.gate)
+          : await routeReport(command.target, command.plan, command.asOf)
+      const inputs =
+        command.kind === 'compare' ? [command.previous, command.current] : [command.plan]
+      const files = command.formats.map((format) => ({
+        format,
+        path: join(command.outDir, 'krds-' + command.kind + '.' + format),
+      }))
+      if (files.some((f) => inputs.some((p) => p?.toLowerCase() === f.path.toLowerCase())))
+        throw Error('입력 파일 덮어쓰기 금지')
+      for (const file of files) {
+        await io.writeFile(
+          file.path,
+          file.format === 'md' ? result.markdown : JSON.stringify(result.data, null, 2) + '\n',
+        )
+        io.stdout(file.path)
+      }
+      return result.blocked ? 1 : 0
+    } catch (error) {
+      io.stderr((error as Error).message)
+      return 2
+    }
+  }
   try {
     const result = await runCheck(command.options, TOOL_VERSION)
     for (const output of result.outputs) {

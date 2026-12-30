@@ -26,6 +26,15 @@ pnpm exec node dist/cli/bin.js check ./frontend --url http://127.0.0.1:4173/port
 pnpm exec node dist/cli/bin.js verify-evidence ./frontend --url http://127.0.0.1:4173/portal --out ./reports/evidence
 ```
 
+## 화면 범위와 회귀 비교
+
+```powershell
+pnpm exec node dist/cli/bin.js routes ./frontend --format 'md,json' --out ./reports/scope
+pnpm exec node dist/cli/bin.js compare ./previous/krds-report.json ./current/krds-report.json --format 'md,json' --gate required-new --out ./reports/diff
+```
+
+`routes`는 소스의 경로 후보와 등록 화면을 정적으로 대조한다. `compare`는 같은 검사 범위에서만 신규·해소·지속을 계산한다. [화면 규칙과 명령 사용법](./docs/runtime-review.md)을 참고한다. 정책을 지정한 기존 사업은 판정 변경을 검토한 뒤 `policy.catalogVersion`을 `2.1.1`로 맞춘다.
+
 ## 개발과 기준 관리
 
 - [기여 및 테스트 절차](./CONTRIBUTING.md)와 [에이전트 작업 지침](./AGENTS.md)
