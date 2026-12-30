@@ -1,0 +1,35 @@
+# krds-audit
+
+React·Tailwind 프로젝트의 소스, CSS, Chromium 화면을 검사하는 로컬 CLI다. KRDS와 웹 접근성 근거, 공공 SI 검수 항목을 함께 기록한다. 자동 검사의 한계와 수동 확인 사항은 보고서에서 확인한다.
+
+## 설치와 첫 실행
+
+Node.js 24 이상과 pnpm 11.17.0을 사용한다. 저장소 루트에서 실행한다.
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
+pnpm build
+pnpm exec node dist/cli/bin.js check ./fixtures/projects/public --format 'md,json,sarif' --out ./reports/demo
+```
+
+위 명령은 정적 코드와 CSS를 검사한다. `reports/demo/krds-report.md`에서 결과를 읽는다. 화면까지 시험하려면 `pnpm verify:rules`를 실행한다. 테스트가 합성 화면을 로컬 서버에 띄우고 종료한다.
+
+## 프로젝트에 적용하기
+
+1. [대국민 서비스](./fixtures/projects/public/krds.config.json) 또는 [내부 업무](./fixtures/projects/internal/krds.config.json) 예제를 참고해 대상 루트에 `krds.config.json`을 작성한다.
+2. 화면 검사 전에 대상 서버의 외부 프록시를 끄고 시험 데이터를 준비한다. `--url`에는 앱이 열리는 기본 경로를 포함한다.
+3. `check`로 신규 위반을 확인하고, 사업 정책이 있으면 `verify-evidence`로 미실행과 증빙 누락을 확인한다. 종료 코드는 0 완료, 1 차단 항목 존재, 2 실행·설정 오류다.
+
+```powershell
+pnpm exec node dist/cli/bin.js check ./frontend --url http://127.0.0.1:4173/portal --format 'md,json,sarif'
+pnpm exec node dist/cli/bin.js verify-evidence ./frontend --url http://127.0.0.1:4173/portal --out ./reports/evidence
+```
+
+## 개발과 기준 관리
+
+- [기여 및 테스트 절차](./CONTRIBUTING.md)와 [에이전트 작업 지침](./AGENTS.md)
+- [기준 갱신, 증빙, 기준선 및 폐쇄망 설치](./docs/standards-usage.md)
+- [카탈로그](./src/catalog/rules.ts)와 [근거 문서](./src/catalog/basis.ts)
+
+`pnpm verify`는 코드와 합성 예제를 검증한다. 기준 대장의 실제 검토 상태는 `pnpm --silent standards:status -- --as-of 2026-12-30`처럼 사업 기준일을 지정해 확인한다. 제공한 대장은 승인 대기 상태다.

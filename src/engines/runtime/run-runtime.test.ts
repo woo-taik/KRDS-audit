@@ -33,9 +33,12 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await browser?.close()
-  await server?.close()
-  rmSync(dir, { recursive: true, force: true })
+  try {
+    await browser?.close()
+  } finally {
+    await server?.close()
+    if (dir) rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 const CONFIG: RuntimeConfig = {
