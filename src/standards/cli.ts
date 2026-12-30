@@ -10,11 +10,13 @@ import { parseRecords } from './records.js'
 import { diff } from './diff.js'
 import { recordHistory, verifyHistory } from './history.js'
 import { status } from './status.js'
+import { intake } from './intake.js'
+import { pendingReview, review } from './review.js'
 
 const read = (path: string) => parseRecords(readFileSync(path, 'utf8'))
 const json = (v: unknown) => JSON.stringify(v, null, 2) + '\n'
 
-function run(command: string, args: string[]) {
+async function run(command: string, args: string[]) {
   const issues = [
     ...validateCatalog(MANIFEST.rules),
     ...validateSources(),
@@ -23,6 +25,15 @@ function run(command: string, args: string[]) {
   if (issues.length) throw new Error(json(issues))
   if (args[0] === '--') args.shift()
   const [a, b, c] = args
+  if (command === 'intake' && a && b && c && args.length === 3)
+    return process.stdout.write(json(await intake(read('standards.json'), read(a), b, c)))
+  if (command === 'review' && a === '--as-of' && b && (args.length === 2 || args.length === 4)) {
+    const result =
+      args.length === 2 ? pendingReview('.', b) : review(read(args[2]!), read(args[3]!), b)
+    process.stdout.write(json(result))
+    if (!result.ready) process.exitCode = 1
+    return
+  }
   if (command === 'build' && !args.length) {
     writeFileSync(new URL('../catalog/manifest.json', import.meta.url), json(MANIFEST))
     return
@@ -47,11 +58,11 @@ function run(command: string, args: string[]) {
     return
   }
   throw new Error(
-    'diff <이전.json> <후보.json> | status --as-of YYYY-MM-DD [목록.json] | catalog | history | record --as-of YYYY-MM-DD --reason 변경사유',
+    'intake <후보정보> <원문> <새파일> | review --as-of YYYY-MM-DD [이전 후보] | diff <이전.json> <후보.json> | status --as-of YYYY-MM-DD [목록.json] | catalog | history | record --as-of YYYY-MM-DD --reason 변경사유',
   )
 }
 try {
-  run(process.argv[2] ?? '', process.argv.slice(3))
+  await run(process.argv[2] ?? '', process.argv.slice(3))
 } catch (error) {
   process.stderr.write((error as Error).message + '\n')
   process.exitCode = 2

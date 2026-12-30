@@ -19,6 +19,8 @@ import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { verifyHistory } from '../dist/standards/history.js'
 
+import { pendingReview } from '../dist/standards/review.js'
+
 const read = (path) => readFileSync(path, 'utf8')
 const pkg = JSON.parse(read('package.json'))
 const pnpm = process.env.npm_execpath
@@ -84,6 +86,33 @@ function pack() {
   const history = run('krds-standards', ['history'])
   assert.deepEqual(JSON.parse(history), verifyHistory(root))
   writeFileSync(join(bundle, 'history.json'), history)
+  const asOf = JSON.parse(history).at(-1).date
+  const expected = pendingReview(root, asOf)
+  const review = run('krds-standards', ['review', '--as-of', asOf], expected.ready ? 0 : 1)
+  assert.deepEqual(JSON.parse(review), expected)
+  writeFileSync(join(bundle, 'review-at-record.json'), review)
+  const metadata = join(temp, 'metadata.json')
+  const attachment = join(temp, 'attachment.txt')
+  const candidate = join(temp, 'candidate.json')
+  writeFileSync(
+    metadata,
+    JSON.stringify({
+      sourceId: 'sample',
+      edition: 'test',
+      state: 'pending',
+      noticeUrl: 'https://example.invalid',
+    }),
+  )
+  writeFileSync(attachment, 'synthetic')
+  const args = ['intake', metadata, attachment, candidate]
+  const receipt = JSON.parse(run('krds-standards', args))
+  assert.equal(receipt.attachmentSha256, createHash('sha256').update('synthetic').digest('hex'))
+  run('krds-standards', args, 2)
+  const preview = JSON.parse(
+    run('krds-standards', ['review', '--as-of', asOf, 'standards.json', candidate], 1),
+  )
+  assert.equal(preview.ready, false)
+  assert.equal(preview.tasks[0].sourceId, 'sample')
   const inputs = ['previous.json', 'candidate.json'].map((name) =>
     resolve('fixtures/standards', name),
   )

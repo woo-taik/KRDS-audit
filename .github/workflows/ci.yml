@@ -25,6 +25,13 @@ jobs:
         env:
           KRDS_RULE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
       - run: pnpm build
+      - name: Collect outstanding reviews
+        run: pnpm exec node dist/standards/cli.js review --as-of "$(TZ=Asia/Seoul date +%F)" > review.json || test "$?" -eq 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standards-review
+          path: review.json
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:

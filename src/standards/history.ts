@@ -64,12 +64,16 @@ export function recordHistory(root: string, date: string, reason: string) {
   return { file, hash: digest(entry) }
 }
 
-export function verifyHistory(root: string) {
+export function verifiedEntries(root: string) {
   const entries = readHistory(root)
   const last = entries.at(-1)
   if (!last || digest(last.records) !== digest(ledger(root)))
     throw new Error('대장과 기록 불일치 — standards:record 필요')
-  return entries.map((entry, i) => {
+  return entries
+}
+
+export function verifyHistory(root: string) {
+  return verifiedEntries(root).map((entry, i, entries) => {
     const prior = entries[i - 1]?.records ?? []
     const changed = entry.records.filter(
       (row) => digest(row) !== digest(prior.find((r) => r.sourceId === row.sourceId) ?? null),

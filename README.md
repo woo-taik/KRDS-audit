@@ -34,6 +34,14 @@ pnpm exec node dist/cli/bin.js verify-evidence ./frontend --url http://127.0.0.1
 
 `pnpm verify`는 코드와 합성 예제를 검증한다. 기준 대장의 실제 검토 상태는 `pnpm --silent standards:status -- --as-of 2026-12-30`처럼 사업 기준일을 지정해 확인한다. 제공한 대장은 승인 대기 상태다.
 
+[원문 반입과 검토 예제](./docs/standards-usage.md#원문-반입과-검토-목록)에 따라 `standards:intake`로 후보 대장을 만들고 `standards:review`로 개정 영향을 확인한다. 원문은 로컬에서 해시만 계산한다.
+
+```powershell
+pnpm --silent standards:review -- --as-of 2026-12-30
+```
+
+검토할 항목이 남아 있으면 종료 코드 1과 함께 JSON 목록이 출력된다.
+
 ## 회귀 및 배포 검증
 
 ```powershell

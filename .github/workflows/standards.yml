@@ -20,10 +20,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm exec node dist/standards/cli.js history > history.json
-      - name: Check review deadlines
+      - name: Check review deadlines and references
         run: |
-          set -o pipefail
-          pnpm exec node dist/standards/cli.js status --as-of "$(TZ=Asia/Seoul date +%F)" | tee status.json
+          as_of="$(TZ=Asia/Seoul date +%F)"
+          pnpm exec node dist/standards/cli.js status --as-of "$as_of" > status.json || test "$?" -eq 1
+          pnpm exec node dist/standards/cli.js review --as-of "$as_of" > review.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -31,4 +32,5 @@ jobs:
           path: |
             history.json
             status.json
+            review.json
           retention-days: 30

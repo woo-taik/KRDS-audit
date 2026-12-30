@@ -23,7 +23,12 @@ jobs:
       - run: pnpm verify
       - run: pnpm verify:release
       - name: Require current reviews
-        run: pnpm exec node dist/standards/cli.js status --as-of "$(TZ=Asia/Seoul date +%F)"
+        run: pnpm exec node dist/standards/cli.js review --as-of "$(TZ=Asia/Seoul date +%F)" > review.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-review
+          path: review.json
       - uses: actions/upload-artifact@v4
         with:
           name: krds-audit

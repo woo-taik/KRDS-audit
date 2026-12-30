@@ -1,0 +1,7 @@
+{
+  "sourceId": "kwcag",
+  "edition": "sample",
+  "noticeUrl": "https://example.invalid/notice",
+  "state": "pending",
+  "changes": [{"clause": "6.4.2", "page": 1}]
+}

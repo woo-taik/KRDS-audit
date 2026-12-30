@@ -1,4 +1,4 @@
-# krds-audit 0.4.0 운영 방법
+# krds-audit 0.5.0 운영 방법
 
 카탈로그 2.0.0 · 보고서 스키마 3 · 기준선 v1 읽기, v2 읽기·생성
 
@@ -32,6 +32,25 @@ pnpm --silent standards:status -- --as-of 2026-12-29
 
 검토자는 영향 목록의 규칙과 fixture를 확인한다. 판정·예외·대상 변경 시 `src/catalog/rules.ts`에서 해당 규칙의 `revision`을 올리고 의미가 달라진 ID는 `RETIRED_RULES`에 대체 관계와 사유를 남긴다. 근거만 정정하면 판정 번호는 유지한다. 릴리스마다 카탈로그 판을 갱신한다. 대장과 승인 기록은 검사할 때 읽지 않는다.
 
+## 원문 반입과 검토 목록
+
+저장소 루트에서 다음 합성 예제를 실행한다. 실제 작업에서는 원문과 후보 정보를 저장소 밖에서 관리한다. `intake`는 현재 디렉터리의 `standards.json`에 한 문서를 병합한 후보 대장을 새 파일로 쓴다.
+
+```powershell
+New-Item -ItemType Directory -Force ./reports/intake
+pnpm --silent standards:intake -- ./fixtures/standards/intake.json ./fixtures/standards/attachment.txt ./reports/intake/candidate.json
+pnpm --silent standards:review -- --as-of 2026-12-30 ./standards.json ./reports/intake/candidate.json
+pnpm --silent standards:review -- --as-of 2026-12-30
+```
+
+1. 후보 정보에는 `pending` 한 건과 해당 판의 메타데이터, 검토할 조항을 입력한다. 도구는 원문 바이트의 SHA-256을 계산한다. 독립적으로 확보한 `attachmentSha256`을 입력하면 일치해야 하며, 생략하면 `compared: false`로 표시한다. 해시 계산만으로 발행처의 진위나 개정 내용을 확인할 수 없다. 빈 파일, 링크, 이미 존재하는 출력 경로는 거부한다. 재실행할 때 새 파일명을 사용한다.
+2. 같은 출처의 기존 승인 판은 유지하고 확인일·기한·검토자·사유는 초기화한다. 원문은 복사하지 않는다. 후보 대장에는 입력한 문서 정보와 해시가 들어가므로 공유 전 검토한다. 여러 건은 각 후보를 검토한 뒤 대장에 병합한다.
+3. `review`에 두 대장을 주면 변경 예고를 확인한다. 파일을 생략하면 이력과 현재 대장의 일치를 검사하고 출처별 마지막 검토 완료 판을 기준으로 미검토 변경을 찾는다. `documents`에서 전체 상태와 기한을, `tasks`에서 조항별 자동 검사 fixture, 수동 절차, 담당·증빙을 확인한다. `summary`의 규칙 개수는 중복 ID를 제외한다. 미매핑 조항은 사람이 검토하며 판정 규칙을 자동 생성하지 않는다.
+4. `path`는 바뀐 조항에서 규칙의 근거까지 이르는 대표 최단 인용 경로다. 두 판의 연결을 각각 탐색한다. `brokenReferences`는 없는 문서나 기존에 명시했다가 목록에서 빠진 조항을 가리킨다. 이력 모드에서는 과거 전체 기록을 확인한다. 변경 목록은 원문 전체 목차가 아니므로 처음부터 목록에 없는 조항은 삭제로 추정하지 않는다.
+5. 검토가 끝나면 확인한 정보만 `standards.json`에 반영하고 아래 이력을 기록한다. `review`는 차단 사유가 없으면 0, 미승인·기한 경과 등 상태 경고(시행 예정 단독 제외), 문서 누락 또는 인용 단절이 있으면 1, 입력·이력 오류는 2를 반환한다. 위 예제는 승인 대기로 1이 예상된다. 검토 과정에서 실제 검사 판정과 기준선은 바뀌지 않는다.
+
+PR과 main CI는 `review.json`을 14일 보관하고 미승인 상태도 보고할 수 있게 한다. 평일 정기 검증과 배포 작업은 검토를 통과해야 성공한다. 배포 차단 시에도 검토 목록을 확인할 수 있다.
+
 ## 변경과 승인 이력
 
 `standards.json`을 검토한 뒤 아래 명령으로 기록한다. 예시의 기록일과 사유는 실제 검토 내용으로 바꾼다.
@@ -45,7 +64,7 @@ pnpm --silent standards:status -- --as-of 2026-12-30
 - `record`는 변경된 대장을 정규화해 `standards/history/000001.json`부터 순서대로 추가한다. 같은 내용의 중복 기록과 날짜 역행을 막는다. 이전 기록 해시를 연결하고 Git 기준 커밋과 대조한다. 잘못된 기록은 대장을 바로잡아 새 이력으로 정정한다.
 - `approved` 및 `no-impact`에는 원문 SHA-256, 검토자 역할, 검토 사유, 마지막 확인일과 다음 확인일이 필요하다. 확인에 실패한 건은 `pending`으로 기록한다. 이력은 담당자가 제공한 판단의 추적용이다. 실제 승인 권한은 사업 측에서 확인한다.
 - `history`는 이력 순번·연결 해시와 현재 대장의 일치를 확인하고 변경된 문서, 검토 상태와 조항별 규칙 영향을 출력한다. 영향 목록은 실행 시점 카탈로그로 계산한다.
-- GitHub Actions의 Standards 작업은 평일 한국 시각 09시 15분에 예약되고 수동 실행도 가능하다. 저장소 대장만 읽으며 상태와 이력을 30일 보관한다. 미확인·기한 경과 등으로 실패하면 담당자가 원문을 확인하고 기록을 추가한다.
+- GitHub Actions의 Standards 작업은 평일 한국 시각 09시 15분에 예약되고 수동 실행도 가능하다. 저장소 대장만 읽으며 상태와 이력, 검토 목록을 30일 보관한다. 미확인·기한 경과 등으로 실패하면 담당자가 원문을 확인하고 기록을 추가한다.
 
 ## 검사와 기준선 전환
 
@@ -131,7 +150,7 @@ pnpm exec node dist/cli/bin.js verify-evidence ./frontend --url http://127.0.0.1
 
 ## 폐쇄망 검증
 
-`pnpm verify:release`로 패키지 파일 목록과 명세를 대조하고 임시 폴더에서 운영 의존성만 오프라인 설치한다. 합성 앱으로 CLI를 반복 실행해 기준선과 세 보고서를 비교한다. 성공하면 `reports/release/0.4.0/`에 tgz, lockfile, 명세, 대장, 이력과 변경 예제, 운영 문서, `SHA256SUMS`를 생성한다. 기존과 같은 버전은 산출물이 갱신된다.
+`pnpm verify:release`로 패키지 파일 목록과 명세를 대조하고 임시 폴더에서 운영 의존성만 오프라인 설치한다. 합성 앱으로 CLI를 반복 실행해 기준선과 세 보고서를 비교한다. 성공하면 `reports/release/0.5.0/`에 tgz, lockfile, 명세, 대장, 이력과 변경 예제, 마지막 기록일 기준 검토 목록(`review-at-record.json`), 운영 문서, `SHA256SUMS`를 생성한다. 기존과 같은 버전은 산출물이 갱신된다.
 
 GitHub Actions의 Verify release 작업은 `v*` 태그 또는 수동 실행 시 동작한다. 기준 검토가 완료돼야 배포 파일을 업로드한다. 현재 대장의 승인 대기 상태에서는 이 단계가 차단된다. 패키지 레지스트리 게시 단계는 없다.
 
@@ -141,7 +160,7 @@ GitHub Actions의 Verify release 작업은 `v*` 태그 또는 수동 실행 시 
 
 ```powershell
 New-Item -ItemType Directory -Path ./verify
-tar -xf ./krds-audit-0.4.0.tgz -C ./verify
+tar -xf ./krds-audit-0.5.0.tgz -C ./verify
 Copy-Item -LiteralPath ./pnpm-lock.yaml -Destination ./verify/package
 Set-Location ./verify/package
 pnpm install --offline --prod --frozen-lockfile --ignore-scripts
