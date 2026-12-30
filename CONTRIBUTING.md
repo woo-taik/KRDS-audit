@@ -11,7 +11,14 @@
 | `pnpm verify`        | 타입, 린트, 전체 테스트, 배포 빌드를 순서대로 실행 |
 | `pnpm verify:golden` | 로컬 전용 골든. 경로 미설정 시 실패                |
 
-Node와 Chromium 설치는 [README](./README.md)를 따른다. PR과 main 푸시에서 GitHub Actions가 `pnpm verify`를 실행한다. 원격 병합 차단은 저장소 관리자가 `verify` 작업을 필수 검사로 지정할 때 적용된다.
+Node와 Chromium 설치는 [README](./README.md)를 따른다. PR과 main 푸시에서 GitHub Actions가 타입·린트·커버리지를 포함한 전체 테스트와 빌드를 실행한다. 원격 병합 차단은 저장소 관리자가 `verify` 작업을 필수 검사로 지정할 때 적용된다.
+
+## 커버리지와 결정성
+
+- `pnpm test:coverage`가 V8으로 제품 코드의 구문 90%, 분기 84%, 함수 92%, 줄 92% 이상을 요구한다. 초기 로컬 측정값에서 소폭 여유를 뒀다. 테스트와 테스트 헬퍼, 타입 선언은 제외한다. `coverage/index.html`과 `coverage/coverage-summary.json`을 확인한다. CI가 결과를 14일간 보관한다.
+- `pnpm verify:determinism`은 같은 서버와 입력에서 두 사업 예제의 출력 형식 순서를 바꿔 Markdown·JSON·SARIF와 기준선의 바이트를 비교한다. 별도의 고정 예제로 세 보고서의 전체 직렬화 결과를 검사한다.
+- 의도한 보고서 계약 변경에만 `pnpm exec vitest run src/report/determinism.test.ts -u`를 실행한다. `src/report/snapshots`의 변경을 직접 대조하고 근거를 PR에 남긴다.
+- `pnpm verify:release`는 임시 경로에 배포 패키지를 풀고 고정 lockfile로 오프라인 설치한 뒤 두 CLI와 로컬 Chromium 재검사를 실행한다. [운영 절차](./docs/standards-usage.md)에 따라 승인 상태를 별도로 확인한다.
 
 ## 규칙 변경
 

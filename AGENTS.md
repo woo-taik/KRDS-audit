@@ -10,6 +10,8 @@ pnpm만 쓴다. 작업 전 [기여 지침](./CONTRIBUTING.md)을 확인한다. �
 - `pnpm verify:rules` — 판정 개정과 세 엔진의 정상·위반 fixture 검증
 - `pnpm verify:golden` — 로컬 대상 경로가 필요하다. 공개 CI에서 실행하지 않는다.
 
+- `pnpm test:coverage` · `pnpm verify:determinism` · `pnpm verify:release` — 커버리지, 출력 재현성, 오프라인 배포 검증
+- 대장 변경 시 담당자가 확인한 근거와 검토 상태만 기록한다. `pnpm standards:record`로 이력을 추가하고 과거 기록을 보존한다.
 - `pnpm test` — Vitest(`src/**/*.test.ts`)
 - `pnpm typecheck` · `pnpm lint` · `pnpm format`
 - `pnpm build` — `tsconfig.build.json`(테스트 제외)으로 `dist/`에 낸다

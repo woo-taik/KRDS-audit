@@ -1,0 +1,81 @@
+# KRDS 검사 결과 — sample-project
+
+krds-audit 0.1.0 · 규칙 6개
+
+| 판정 | 규칙 수 |
+| --- | ---: |
+| 미준수 | 2 |
+| 준수 | 1 |
+| 해당 없음 | 1 |
+| 검사 안 함 | 1 |
+| 수동 점검 | 1 |
+
+기준선: 새 위반 1건 · 해소 2건 — 해소 확인: `dddddddddddddddd`, `eeeeeeeeeeeeeeee`
+
+## 미준수
+
+### krds/no-hash-href — 빈 링크를 두지 않는다
+
+필수 · 근거: [WCAG 2.4.4 Link Purpose](https://w/link)
+
+고칠 방법: 실제 주소를 준다
+
+- **새** `src/a.tsx:3:5` — `#`
+- `src/b.tsx:10:1` — `javascript:void(0)`
+
+### krds/gov-banner — 공식 배너
+
+권장 · 근거: [KRDS 원칙 7](https://k/p) · [KWCAG 2.4](https://k/w)
+
+고칠 방법: 배너를 숨기지 않는다
+
+- `/` @360px `header` — `banner`
+
+## 준수
+
+- krds/motion-reduce — 움직임
+
+## 해당 없음
+
+- krds/high-contrast-mode — 고대비
+
+## 검사 안 함
+
+- krds/contrast — 대비
+
+## 수동 점검
+
+- krds/manual-search-relevance — 관련성 확인
+
+## 검사 기준과 확인 범위
+
+카탈로그 2.0.0 · `ea3b4636f68c733a36a80a5db76722a657199eee0a8b935d110160c4c81443dd`
+
+준수는 실행한 자동 검사에서 위반이 발견되지 않았다는 뜻이다. 조항 전체의 충족 여부는 별도 확인한다.
+
+- [KRDS 2025.08](https://www.krds.go.kr/html/site/community/community_01_01.html?nttId=9) — 참조 판이다. 웹 본문과 PDF의 일치 및 사업 적용일은 별도 확인한다.
+- [WCAG 2.2](https://www.w3.org/TR/WCAG22/) — 성공 기준 버전만 고정한다. 설명 자료 갱신일과 국내 적용일은 미확정이다.
+- [KWCAG KS X OT0003:2022](https://www.webwatch.or.kr/static/homepage/attach/sa/korea_contents_law2.2.pdf) — 국가표준 열람본의 5~8장 기준이다. 인증 심사는 별도다.
+- [MOIS 2025.06.30](https://www.mois.go.kr/frt/bbs/type013/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000006&nttId=118639) — 품질관리 가이드 90~92쪽과 세부 기준을 참조한다. 사업별 예외는 검토한다.
+- [SI 2025-1](https://www.law.go.kr/admRulInfoP.do?admRulSeq=2100000252582) — 사업 지침과 계약의 적용 범위를 확인한다.
+- [SI 2025-46](https://www.law.go.kr/admRulInfoP.do?admRulSeq=2100000260906) — 기관별 적용 대상과 별도 검수 조건을 확인한다.
+
+| 규칙 | 판정 개정 | 참조 조항 | 적용 및 실행 범위 | 추가 확인 |
+| --- | --- | --- | --- | --- |
+| krds/no-hash-href | 1 | [WCAG 2025.08 style.color](https://w/link) | 전체 · 시험 · 완료 0/시도 0 | 검토 · 증빙 |
+| krds/gov-banner | 1 | [KRDS 2025.08 style.color](https://k/p) · [KWCAG 2025.08 style.color](https://k/w) | 전체 · 시험 · 완료 0/시도 0 | 검토 · 증빙 |
+| krds/motion-reduce | 1 | [WCAG 2025.08 style.color](https://w/m) | 전체 · 시험 · 완료 0/시도 0 | 검토 · 증빙 |
+| krds/high-contrast-mode | 1 | [KRDS 2025.08 style.color](https://k/i) | 전체 · 시험 · 완료 0/시도 0 | 검토 · 증빙 |
+| krds/contrast | 1 | [WCAG 2025.08 style.color](https://w/c) | 전체 · 시험 · 완료 0/시도 0 | 검토 · 증빙 |
+| krds/manual-search-relevance | 1 | [KRDS 2025.08 style.color](https://k/s) | 전체 · 시험 · 완료 0/시도 0 | 검토 · 증빙 |
+
+## 조항별 검수표
+
+| 근거 | 규칙 | 단계 · 담당 | 적용 조건 · 상태 | 자동 대응 | 잔여 검토 |
+| --- | --- | --- | --- | --- | --- |
+| KRDS style.color | krds/manual-search-relevance | 개발 · 담당 | 전체 · 시험 | 자동 미구현 | 검토 |
+
+## 기준선 v2 비교 범위
+
+미비교 0건 · 검토 필요 0개 범위
+

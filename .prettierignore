@@ -1,2 +1,5 @@
 fixtures/
 pnpm-lock.yaml
+standards/history/
+src/report/snapshots/
+.github/modernize/.runtime/

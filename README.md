@@ -33,3 +33,14 @@ pnpm exec node dist/cli/bin.js verify-evidence ./frontend --url http://127.0.0.1
 - [카탈로그](./src/catalog/rules.ts)와 [근거 문서](./src/catalog/basis.ts)
 
 `pnpm verify`는 코드와 합성 예제를 검증한다. 기준 대장의 실제 검토 상태는 `pnpm --silent standards:status -- --as-of 2026-12-30`처럼 사업 기준일을 지정해 확인한다. 제공한 대장은 승인 대기 상태다.
+
+## 회귀 및 배포 검증
+
+```powershell
+pnpm test:coverage
+pnpm verify:determinism
+pnpm --silent standards:history
+pnpm verify:release
+```
+
+[검증 기준](./CONTRIBUTING.md)과 [대장 변경·배포 절차](./docs/standards-usage.md)를 확인한다. 배포 검증에는 로컬 pnpm 캐시와 Chromium, tar가 필요하다.

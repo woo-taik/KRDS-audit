@@ -1,4 +1,4 @@
-# krds-audit 0.3.0 운영 방법
+# krds-audit 0.4.0 운영 방법
 
 카탈로그 2.0.0 · 보고서 스키마 3 · 기준선 v1 읽기, v2 읽기·생성
 
@@ -31,6 +31,21 @@ pnpm --silent standards:status -- --as-of 2026-12-29
 | `approvedEdition`, `reviewerRole`, `reviewReason` | 승인 판, 검토자 역할과 판단 사유다. 후보 검토 중에는 기존 승인 판을 기록한다. approved이면 관측 판을 승인 판으로 사용한다.                                                                                              |
 
 검토자는 영향 목록의 규칙과 fixture를 확인한다. 판정·예외·대상 변경 시 `src/catalog/rules.ts`에서 해당 규칙의 `revision`을 올리고 의미가 달라진 ID는 `RETIRED_RULES`에 대체 관계와 사유를 남긴다. 근거만 정정하면 판정 번호는 유지한다. 릴리스마다 카탈로그 판을 갱신한다. 대장과 승인 기록은 검사할 때 읽지 않는다.
+
+## 변경과 승인 이력
+
+`standards.json`을 검토한 뒤 아래 명령으로 기록한다. 예시의 기록일과 사유는 실제 검토 내용으로 바꾼다.
+
+```powershell
+pnpm standards:record -- --as-of 2026-12-30 --reason '개정 공지 반입 및 영향 검토'
+pnpm --silent standards:history
+pnpm --silent standards:status -- --as-of 2026-12-30
+```
+
+- `record`는 변경된 대장을 정규화해 `standards/history/000001.json`부터 순서대로 추가한다. 같은 내용의 중복 기록과 날짜 역행을 막는다. 이전 기록 해시를 연결하고 Git 기준 커밋과 대조한다. 잘못된 기록은 대장을 바로잡아 새 이력으로 정정한다.
+- `approved` 및 `no-impact`에는 원문 SHA-256, 검토자 역할, 검토 사유, 마지막 확인일과 다음 확인일이 필요하다. 확인에 실패한 건은 `pending`으로 기록한다. 이력은 담당자가 제공한 판단의 추적용이다. 실제 승인 권한은 사업 측에서 확인한다.
+- `history`는 이력 순번·연결 해시와 현재 대장의 일치를 확인하고 변경된 문서, 검토 상태와 조항별 규칙 영향을 출력한다. 영향 목록은 실행 시점 카탈로그로 계산한다.
+- GitHub Actions의 Standards 작업은 평일 한국 시각 09시 15분에 예약되고 수동 실행도 가능하다. 저장소 대장만 읽으며 상태와 이력을 30일 보관한다. 미확인·기한 경과 등으로 실패하면 담당자가 원문을 확인하고 기록을 추가한다.
 
 ## 검사와 기준선 전환
 
@@ -116,13 +131,17 @@ pnpm exec node dist/cli/bin.js verify-evidence ./frontend --url http://127.0.0.1
 
 ## 폐쇄망 검증
 
+`pnpm verify:release`로 패키지 파일 목록과 명세를 대조하고 임시 폴더에서 운영 의존성만 오프라인 설치한다. 합성 앱으로 CLI를 반복 실행해 기준선과 세 보고서를 비교한다. 성공하면 `reports/release/0.4.0/`에 tgz, lockfile, 명세, 대장, 이력과 변경 예제, 운영 문서, `SHA256SUMS`를 생성한다. 기존과 같은 버전은 산출물이 갱신된다.
+
+GitHub Actions의 Verify release 작업은 `v*` 태그 또는 수동 실행 시 동작한다. 기준 검토가 완료돼야 배포 파일을 업로드한다. 현재 대장의 승인 대기 상태에서는 이 단계가 차단된다. 패키지 레지스트리 게시 단계는 없다.
+
 `pnpm build` 후 `pnpm pack --pack-destination <배포폴더>`로 만든 tgz와 같은 커밋의 `pnpm-lock.yaml`을 함께 옮긴다. 동일한 pnpm 저장소 캐시와 화면용 Chromium은 별도로 준비한다. tgz 단독 설치는 간접 의존성의 판을 다르게 해석할 수 있다.
 
 다음 명령은 배포 폴더에서 별도의 빈 검증 폴더를 사용한다. 설치된 CLI를 직접 실행하므로 TypeScript 컴파일이 필요 없다.
 
 ```powershell
 New-Item -ItemType Directory -Path ./verify
-tar -xf ./krds-audit-0.3.0.tgz -C ./verify
+tar -xf ./krds-audit-0.4.0.tgz -C ./verify
 Copy-Item -LiteralPath ./pnpm-lock.yaml -Destination ./verify/package
 Set-Location ./verify/package
 pnpm install --offline --prod --frozen-lockfile --ignore-scripts

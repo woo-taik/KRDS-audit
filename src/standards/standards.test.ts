@@ -118,6 +118,8 @@ it('승인한 판과 설치 판이 같고 확인 기한 안이면 경고가 없�
       sourceId: d.sourceId,
       edition: d.edition,
       state: 'approved',
+      reviewerRole: '검토자',
+      reviewReason: '원문 대조',
       checkedOn: '2026-10-01',
       checkDue: '2026-10-15',
     })),

@@ -1,0 +1,31 @@
+name: Verify release
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm verify
+      - run: pnpm verify:release
+      - name: Require current reviews
+        run: pnpm exec node dist/standards/cli.js status --as-of "$(TZ=Asia/Seoul date +%F)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: krds-audit
+          path: reports/release/
+          if-no-files-found: error

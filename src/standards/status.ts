@@ -18,6 +18,8 @@ export function status(records: RecordEntry[], asOf: string) {
     if (record && !record.checkDue) alerts.push('no-check-deadline')
     if (record?.failure) alerts.push('check-failed')
     if (record && !record.attachmentSha256) alerts.push('missing-hash')
+    if (record && record.state !== 'pending' && (!record.reviewerRole || !record.reviewReason))
+      alerts.push('missing-review')
     if (record?.state === 'pending') alerts.push('pending')
     if (record?.effectiveFrom) {
       if (record.effectiveFrom > asOf) alerts.push('scheduled')

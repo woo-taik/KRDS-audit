@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
   // fixtures는 위반을 일부러 담은 검사 재료다.
-  { ignores: ['dist', 'coverage', 'reports', 'fixtures'] },
+  { ignores: ['dist', 'coverage', 'reports', 'fixtures', '.github/modernize/.runtime/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
